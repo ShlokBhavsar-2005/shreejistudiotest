@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import PageChrome from '../components/PageChrome';
 import NotFoundState from '../components/NotFoundState';
@@ -13,6 +13,14 @@ export default function CategoryPage() {
 
   const data = categoryData[category];
 
+  const goPrev = useCallback(() => {
+    setLightbox((i) => (i === null ? i : (i - 1 + data.images.length) % data.images.length));
+  }, [data]);
+
+  const goNext = useCallback(() => {
+    setLightbox((i) => (i === null ? i : (i + 1) % data.images.length));
+  }, [data]);
+
   useEffect(() => {
     if (data) {
       const img = new Image();
@@ -25,14 +33,34 @@ export default function CategoryPage() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape') setLightbox(null);
-      if (e.key === 'ArrowRight' && lightbox !== null)
-        setLightbox((lightbox + 1) % data.images.length);
-      if (e.key === 'ArrowLeft' && lightbox !== null)
-        setLightbox((lightbox - 1 + data.images.length) % data.images.length);
+      if (e.key === 'ArrowRight' && lightbox !== null) goNext();
+      if (e.key === 'ArrowLeft' && lightbox !== null) goPrev();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lightbox, data]);
+  }, [lightbox, goNext, goPrev]);
+
+  // Swipe left/right to navigate the lightbox on touch devices
+  const touchRef = useRef(null);
+  const SWIPE_THRESHOLD = 50;
+
+  const handleLightboxTouchStart = (e) => {
+    const t = e.touches[0];
+    touchRef.current = { x: t.clientX, y: t.clientY };
+  };
+
+  const handleLightboxTouchEnd = (e) => {
+    if (!touchRef.current) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - touchRef.current.x;
+    const dy = t.clientY - touchRef.current.y;
+    touchRef.current = null;
+
+    if (Math.abs(dx) > SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy)) {
+      e.preventDefault();
+      if (dx < 0) goNext(); else goPrev();
+    }
+  };
 
   if (!data) {
     return <NotFoundState label="CATEGORY NOT FOUND" scrollTo="portfolio" backLabel="Back to Portfolio" />;
@@ -83,13 +111,18 @@ export default function CategoryPage() {
 
       {/* Lightbox */}
       {lightbox !== null && (
-        <div className="page-lightbox" onClick={() => setLightbox(null)}>
+        <div
+          className="page-lightbox"
+          onClick={() => setLightbox(null)}
+          onTouchStart={handleLightboxTouchStart}
+          onTouchEnd={handleLightboxTouchEnd}
+        >
           <button className="page-lbx-close" onClick={() => setLightbox(null)}>
             <CloseIcon />
           </button>
           <button
             className="page-lbx-nav page-lbx-prev"
-            onClick={(e) => { e.stopPropagation(); setLightbox((lightbox - 1 + data.images.length) % data.images.length); }}
+            onClick={(e) => { e.stopPropagation(); goPrev(); }}
           >
             <ChevronLeftIcon />
           </button>
@@ -101,7 +134,7 @@ export default function CategoryPage() {
           />
           <button
             className="page-lbx-nav page-lbx-next"
-            onClick={(e) => { e.stopPropagation(); setLightbox((lightbox + 1) % data.images.length); }}
+            onClick={(e) => { e.stopPropagation(); goNext(); }}
           >
             <ChevronRightIcon />
           </button>
