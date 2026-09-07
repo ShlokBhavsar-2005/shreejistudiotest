@@ -1,0 +1,430 @@
+/* ============================================================
+   Pages.css — shared styles for CategoryPage & ServicePage
+   ============================================================ */
+
+/* ── Scroll-to-top on mount ── */
+.page-root {
+  background: #000;
+  color: #fff;
+  min-height: 100vh;
+  font-family: var(--font-body);
+  overflow-x: hidden;
+}
+
+/* ── Page Hero ── */
+.page-hero {
+  position: relative;
+  min-height: 52vh;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 60px 60px;
+  overflow: hidden;
+}
+
+@media (max-width: 768px) {
+  .page-hero {
+    min-height: 40vh;
+    padding: 0 24px 40px;
+  }
+}
+
+.page-hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.08);
+  transition: transform 8s ease;
+  filter: brightness(0.28);
+}
+
+.page-hero-bg.loaded {
+  transform: scale(1);
+}
+
+.page-hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, #000 0%, rgba(0,0,0,0.55) 60%, transparent 100%);
+}
+
+.page-hero-content {
+  position: relative;
+  z-index: 2;
+  max-width: 900px;
+}
+
+.page-hero-label {
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.5);
+  margin-bottom: 16px;
+  display: block;
+}
+
+.page-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(3rem, 8vw, 7rem);
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  margin: 0 0 24px;
+  text-shadow: 0 0 60px rgba(255,255,255,0.08);
+}
+
+/* ── Back button ── */
+.page-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: rgba(255,255,255,0.7);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 10px 22px;
+  border-radius: 2px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: border-color 0.3s, color 0.3s, background 0.3s;
+}
+
+.page-back-btn:hover {
+  border-color: rgba(255,255,255,0.5);
+  color: #fff;
+  background: rgba(255,255,255,0.04);
+}
+
+.page-back-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ── Section divider line ── */
+.page-section-line {
+  width: 48px;
+  height: 1px;
+  background: rgba(255,255,255,0.25);
+  margin: 0 0 40px;
+}
+
+/* ================================================================
+   CATEGORY PAGE
+   ================================================================ */
+
+.cat-page-body {
+  padding: 72px 60px 100px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  .cat-page-body {
+    padding: 48px 24px 80px;
+  }
+}
+
+.cat-page-count {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.35);
+  margin-bottom: 48px;
+}
+
+/* Masonry grid */
+.cat-masonry {
+  columns: 3 320px;
+  column-gap: 18px;
+}
+
+@media (max-width: 900px) {
+  .cat-masonry {
+    columns: 2 220px;
+    column-gap: 12px;
+  }
+}
+
+@media (max-width: 520px) {
+  .cat-masonry {
+    columns: 1;
+  }
+}
+
+.cat-masonry-item {
+  break-inside: avoid;
+  margin-bottom: 18px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.cat-masonry-item img {
+  width: 100%;
+  display: block;
+  transition: transform 0.65s cubic-bezier(0.16, 1, 0.3, 1), filter 0.65s ease;
+  filter: brightness(0.92);
+}
+
+.cat-masonry-item:hover img {
+  transform: scale(1.04);
+  filter: brightness(1);
+}
+
+.cat-masonry-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 40px 18px 18px;
+  background: linear-gradient(to top, rgba(0,0,0,0.75) 0%, transparent 100%);
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.75);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.cat-masonry-item:hover .cat-masonry-caption {
+  opacity: 1;
+}
+
+/* Lightbox */
+.page-lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.95);
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-lightbox-img {
+  max-width: 90vw;
+  max-height: 90vh;
+  object-fit: contain;
+  border-radius: 2px;
+}
+
+.page-lbx-close {
+  position: absolute;
+  top: 28px;
+  right: 32px;
+  background: none;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.page-lbx-close:hover { background: rgba(255,255,255,0.08); }
+.page-lbx-close svg { width: 18px; height: 18px; }
+
+.page-lbx-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: 1px solid rgba(255,255,255,0.15);
+  color: #fff;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.page-lbx-nav:hover { background: rgba(255,255,255,0.08); }
+.page-lbx-prev { left: 24px; }
+.page-lbx-next { right: 24px; }
+.page-lbx-nav svg { width: 20px; height: 20px; }
+
+/* ================================================================
+   SERVICE PAGE
+   ================================================================ */
+
+.svc-page-body {
+  padding: 72px 60px 100px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+@media (max-width: 768px) {
+  .svc-page-body {
+    padding: 48px 24px 80px;
+  }
+}
+
+.svc-intro {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.5vw, 1.5rem);
+  font-weight: 300;
+  line-height: 1.7;
+  color: rgba(255,255,255,0.85);
+  margin-bottom: 64px;
+}
+
+/* Detail grid */
+.svc-detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  margin-bottom: 72px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+@media (max-width: 600px) {
+  .svc-detail-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.svc-detail-cell {
+  padding: 36px 32px;
+  border: 1px solid rgba(255,255,255,0.06);
+  transition: background 0.3s;
+}
+
+.svc-detail-cell:hover {
+  background: rgba(255,255,255,0.025);
+}
+
+.svc-detail-label {
+  font-family: var(--font-body);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.3);
+  margin-bottom: 14px;
+}
+
+.svc-detail-value {
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: rgba(255,255,255,0.9);
+  line-height: 1.6;
+}
+
+/* What's included list */
+.svc-includes-title {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.3);
+  margin-bottom: 28px;
+}
+
+.svc-includes-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 72px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 40px;
+}
+
+@media (max-width: 600px) {
+  .svc-includes-list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.svc-includes-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  font-weight: 300;
+  color: rgba(255,255,255,0.7);
+  line-height: 1.6;
+}
+
+.svc-includes-list li::before {
+  content: '';
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.35);
+  margin-top: 7px;
+}
+
+/* CTA */
+.svc-cta-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  padding: 64px 0 0;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  text-align: center;
+}
+
+.svc-cta-label {
+  font-family: var(--font-body);
+  font-size: 0.68rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: rgba(255,255,255,0.35);
+}
+
+.svc-cta-heading {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 4vw, 3rem);
+  font-weight: 300;
+  color: #fff;
+  margin: 0;
+}
+
+.svc-whatsapp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding: 16px 40px;
+  border-radius: 2px;
+  text-decoration: none;
+  transition: background 0.3s, transform 0.2s;
+}
+
+.svc-whatsapp-btn:hover {
+  background: rgba(255,255,255,0.88);
+  transform: translateY(-2px);
+}
+
+.svc-whatsapp-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: #000;
+}
