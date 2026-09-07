@@ -7,15 +7,23 @@ export default function IntroAnimation({ onStartMoving, onComplete }) {
   const [isMoving, setIsMoving] = useState(false);
   const [transformStyle, setTransformStyle] = useState({});
   const containerRef = useRef(null);
+  const timeoutsRef = useRef([]);
 
   // Trigger SplitText render after mount
   useEffect(() => {
     setAnimationStarted(true);
   }, []);
 
+  // Clear any pending hold/fly timers if the intro unmounts early
+  useEffect(() => {
+    return () => {
+      timeoutsRef.current.forEach(clearTimeout);
+    };
+  }, []);
+
   const handleAnimationComplete = () => {
     // Hold for a beat (250ms), then transition/shrink/move to navbar logo
-    setTimeout(() => {
+    const holdTimeout = setTimeout(() => {
       const sourceEl = containerRef.current?.querySelector('.intro-logo-main');
       const targetEl = document.querySelector('.navbar-logo-text');
 
@@ -42,14 +50,16 @@ export default function IntroAnimation({ onStartMoving, onComplete }) {
         if (onStartMoving) onStartMoving();
 
         // Trigger onComplete to unmount when the flying logo arrives at the navbar (1.5s)
-        setTimeout(() => {
+        const flyTimeout = setTimeout(() => {
           onComplete();
         }, 1500);
+        timeoutsRef.current.push(flyTimeout);
       } else {
         if (onStartMoving) onStartMoving();
         onComplete();
       }
     }, 250);
+    timeoutsRef.current.push(holdTimeout);
   };
 
   return (

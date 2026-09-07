@@ -15,10 +15,3 @@
   width: 100% !important;
   height: 100% !important;
 }
-
-/* Force canvas to fill container edge to edge, no inline gaps */
-.circular-gallery canvas {
-  display: block !important;
-  width: 100% !important;
-  height: 100% !important;
-}

@@ -1,10 +1,6 @@
 import React, { useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
-
-gsap.registerPlugin(ScrollTrigger, useGSAP);
+import { Link } from 'react-router-dom';
+import useStaggerReveal from '../hooks/useStaggerReveal';
 
 const categoryCards = [
   {
@@ -35,48 +31,13 @@ const categoryCards = [
 ];
 
 export default function Portfolio({ introComplete }) {
-  const navigate = useNavigate();
   const containerRef = useRef(null);
 
-  useGSAP(
-    () => {
-      if (!introComplete) return;
-
-      // Give ScrollTrigger a tick to measure positions after intro layout settles
-      const timeout = setTimeout(() => {
-        ScrollTrigger.refresh();
-
-        gsap.fromTo(
-          '.cat-card',
-          {
-            opacity: 0,
-            y: 80,
-            filter: 'blur(12px)',
-          },
-          {
-            opacity: 1,
-            y: 0,
-            filter: 'blur(0px)',
-            duration: 1.2,
-            ease: 'power3.out',
-            stagger: 0.13,
-            onComplete: function() {
-              gsap.set(this.targets(), { clearProps: 'transform,filter' });
-              this.targets().forEach(el => el.classList.add('gsap-revealed'));
-            },
-            scrollTrigger: {
-              trigger: '.portfolio-cats',
-              start: 'top 90%',
-              once: true,
-            },
-          }
-        );
-      }, 100);
-
-      return () => clearTimeout(timeout);
-    },
-    { dependencies: [introComplete], scope: containerRef }
-  );
+  useStaggerReveal(introComplete, {
+    itemSelector: '.cat-card',
+    triggerSelector: '.portfolio-cats',
+    scope: containerRef,
+  });
 
   return (
     <section ref={containerRef} id="portfolio" className="portfolio">
@@ -88,11 +49,10 @@ export default function Portfolio({ introComplete }) {
 
       <div className="portfolio-cats">
         {categoryCards.map((item) => (
-          <div
+          <Link
             key={item.cat}
+            to={`/portfolio/${item.cat.toLowerCase()}`}
             className="cat-card"
-            style={{ cursor: 'pointer' }}
-            onClick={() => navigate(`/portfolio/${item.cat.toLowerCase()}`)}
           >
             <div className="cat-card-img">
               <img src={item.image} alt={item.cat} loading="lazy" />
@@ -102,7 +62,7 @@ export default function Portfolio({ introComplete }) {
               <span className="cat-card-name">{item.cat}</span>
               <span className="cat-card-desc">{item.desc}</span>
             </div>
-          </div>
+          </Link>
         ))}
       </div>
     </section>

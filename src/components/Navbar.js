@@ -103,6 +103,7 @@ export default function Navbar() {
               href={l.href}
               className={l.cta ? 'mobile-menu-cta' : ''}
               onClick={(e) => handleNavClick(e, l.href)}
+              tabIndex={isOpen ? 0 : -1}
             >
               {l.label}
             </a>

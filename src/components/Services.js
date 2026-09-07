@@ -1,10 +1,6 @@
 import React, { useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { useGSAP } from '@gsap/react';
-
-gsap.registerPlugin(ScrollTrigger, useGSAP);
+import { Link } from 'react-router-dom';
+import useStaggerReveal from '../hooks/useStaggerReveal';
 
 const services = [
   {
@@ -28,47 +24,13 @@ const services = [
 const toSlug = (name) => name.toLowerCase().replace(/\s+/g, '-');
 
 export default function Services({ introComplete }) {
-  const navigate = useNavigate();
   const containerRef = useRef(null);
 
-  useGSAP(
-    () => {
-      if (!introComplete) return;
-
-      const timeout = setTimeout(() => {
-        ScrollTrigger.refresh();
-
-        gsap.fromTo(
-          '.service-card',
-          {
-            opacity: 0,
-            y: 80,
-            filter: 'blur(12px)',
-          },
-          {
-            opacity: 1,
-            y: 0,
-            filter: 'blur(0px)',
-            duration: 1.2,
-            ease: 'power3.out',
-            stagger: 0.13,
-            onComplete: function() {
-              gsap.set(this.targets(), { clearProps: 'transform,filter' });
-              this.targets().forEach(el => el.classList.add('gsap-revealed'));
-            },
-            scrollTrigger: {
-              trigger: '.services-grid',
-              start: 'top 90%',
-              once: true,
-            },
-          }
-        );
-      }, 100);
-
-      return () => clearTimeout(timeout);
-    },
-    { dependencies: [introComplete], scope: containerRef }
-  );
+  useStaggerReveal(introComplete, {
+    itemSelector: '.service-card',
+    triggerSelector: '.services-grid',
+    scope: containerRef,
+  });
 
   return (
     <section ref={containerRef} id="services" className="services">
@@ -79,11 +41,10 @@ export default function Services({ introComplete }) {
       </div>
       <div className="services-grid">
         {services.map((s, i) => (
-          <div
+          <Link
             className="service-card"
             key={i}
-            onClick={() => navigate(`/services/${toSlug(s.name)}`)}
-            style={{ cursor: 'pointer' }}
+            to={`/services/${toSlug(s.name)}`}
           >
             <h3 className="service-name">{s.name}</h3>
             <p className="service-desc">{s.desc}</p>
@@ -92,7 +53,7 @@ export default function Services({ introComplete }) {
                 <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
               </svg>
             </span>
-          </div>
+          </Link>
         ))}
       </div>
     </section>
