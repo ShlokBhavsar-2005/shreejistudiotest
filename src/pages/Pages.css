@@ -217,6 +217,29 @@
   border-radius: 2px;
 }
 
+/* Swipeable track: prev/current/next slides sit side by side and are
+   dragged as a group so the incoming photo slides into view instead of
+   just replacing the outgoing one. */
+.page-lightbox-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.page-lightbox-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.page-lightbox-slide-prev { transform: translateX(-100%); }
+.page-lightbox-slide-current { transform: translateX(0); }
+.page-lightbox-slide-next { transform: translateX(100%); }
+
 .page-lbx-close {
   position: absolute;
   top: 28px;
