@@ -4,7 +4,7 @@
 
 .featured-stage {
   position: relative;
-  height: clamp(380px, 68svh, 600px);
+  height: 600px;
 }
 
 .circular-gallery {
@@ -124,6 +124,6 @@
 }
 
 @media (max-width: 768px) {
-  .featured { padding-top: 76px; }
+  .featured { padding-top: 70px; }
   .featured-stage { height: 380px; }
 }
