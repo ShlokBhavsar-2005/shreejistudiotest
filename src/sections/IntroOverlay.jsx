@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { site } from '../config/site.js';
-import { getIntroPhase, markIntroSeen, setIntroPhase } from '../lib/intro.js';
+import { getIntroPhase, setIntroPhase } from '../lib/intro.js';
 import './IntroOverlay.css';
 
 const POWER3_OUT = 'cubic-bezier(0.215, 0.61, 0.355, 1)';
@@ -13,8 +13,9 @@ const FLY_MS = 1500;
 
 /**
  * Brand intro: letters rise in, then the wordmark flies into the header logo
- * as the page fades in beneath it. Plays once per session (decided in
- * index.html before first paint); any key, click, scroll or touch skips it.
+ * as the page fades in beneath it. Plays on every full load of the homepage
+ * (decided in index.html before first paint), not on in-app navigation back
+ * to it; any key, click, scroll or touch skips it.
  */
 export default function IntroOverlay() {
   const [active, setActive] = useState(() => getIntroPhase() === 'pending');
@@ -53,7 +54,6 @@ export default function IntroOverlay() {
 
     const complete = () => {
       if (cancelled) return;
-      markIntroSeen();
       setIntroPhase(null);
       setActive(false);
     };

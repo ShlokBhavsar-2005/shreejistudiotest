@@ -16,15 +16,22 @@ window.addEventListener('vite:preloadError', (event) => {
   if (reloadForNewBuild()) event.preventDefault();
 });
 
-// On a fresh visit (not a reload or back/forward), forget any scroll position saved
-// for this URL earlier in the tab, so the page opens at the top or its #hash target —
-// matching native browser behaviour. (See scrollRestorationKey in RootLayout.)
+// Forget the saved scroll position for this page — so it opens at the top (or its
+// #hash target), matching native browser behaviour — on a fresh visit, and on any
+// load where the homepage intro plays (it always starts the page from the top).
+// Keys match scrollRestorationKey in RootLayout.
 try {
-  if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
+  const introWillPlay = getIntroPhase() === 'pending';
+  if (introWillPlay || performance.getEntriesByType('navigation')[0]?.type === 'navigate') {
     const storageKey = 'react-router-scroll-positions';
     const saved = JSON.parse(sessionStorage.getItem(storageKey) ?? '{}');
+    delete saved[history.state?.key ?? `${location.pathname}${location.hash}`];
     delete saved[`${location.pathname}${location.hash}`];
     sessionStorage.setItem(storageKey, JSON.stringify(saved));
+  }
+  if (introWillPlay) {
+    history.scrollRestoration = 'manual';
+    window.scrollTo(0, 0);
   }
 } catch {
   // Storage unavailable: nothing was saved.

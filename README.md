@@ -146,8 +146,10 @@ transitions and the Web Animations API.
   animation and gallery auto-scroll.
 
 ### The intro
-Plays once per browser session on the homepage (skipped for deep links and
-reduced-motion users); any key, click, scroll or touch skips it. It never blocks
+Plays on every full load of the homepage, including reloads, starting the page
+from the top — but not when navigating back to the homepage within the site.
+Skipped for `#section` deep links and reduced-motion users; any key, click,
+scroll or touch skips it. It never blocks
 the page: if it can't run, the page is revealed automatically.
 
 ---
