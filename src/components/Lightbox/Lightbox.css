@@ -1,0 +1,132 @@
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-lightbox);
+  background: rgba(0, 0, 0, 0.96);
+  animation: lightbox-in 0.3s ease both;
+}
+
+@keyframes lightbox-in {
+  from { opacity: 0; }
+}
+
+.lightbox-track {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.lightbox-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 96px 96px;
+}
+
+.lightbox-slide[data-position='prev'] { transform: translateX(-100%); }
+.lightbox-slide[data-position='next'] { transform: translateX(100%); }
+
+.lightbox-photo {
+  /* Fit inside the slide while keeping the photo's own aspect ratio. */
+  width: min(100%, calc((100svh - 176px) * var(--photo-ar, 1.5)));
+  border-radius: 2px;
+  animation: lightbox-photo-in 0.45s var(--ease-out) both;
+}
+
+@keyframes lightbox-photo-in {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+.lightbox-caption {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  max-width: calc(100% - 40px);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.lightbox-caption-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-style: italic;
+  color: var(--text-2);
+}
+
+.lightbox-count {
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.25em;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.lightbox-btn {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.35);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.lightbox-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.lightbox-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lightbox-close {
+  top: 20px;
+  right: 20px;
+}
+
+.lightbox-prev,
+.lightbox-next {
+  top: 50%;
+  transform: translateY(-50%);
+}
+.lightbox-prev { left: 24px; }
+.lightbox-next { right: 24px; }
+
+@media (max-width: 768px) {
+  .lightbox-slide { padding: 72px 0 84px; }
+  .lightbox-photo { width: min(100%, calc((100svh - 156px) * var(--photo-ar, 1.5))); }
+  /* On touch screens, swiping replaces the side arrows; keep them small and low. */
+  .lightbox-prev,
+  .lightbox-next {
+    top: auto;
+    bottom: 16px;
+    transform: none;
+    width: 44px;
+    height: 44px;
+  }
+  .lightbox-prev { left: 16px; }
+  .lightbox-next { right: 16px; }
+  .lightbox-caption {
+    bottom: 28px;
+    max-width: calc(100% - 140px);
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+}

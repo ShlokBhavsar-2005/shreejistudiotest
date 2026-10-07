@@ -1,2 +1,11 @@
 node_modules/
+dist/
 build/
+coverage/
+
+# Generated from /photos by the build (see scripts/photos)
+public/photos/
+
+*.log
+.DS_Store
+Thumbs.db

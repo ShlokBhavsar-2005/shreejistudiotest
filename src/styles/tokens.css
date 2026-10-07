@@ -1,0 +1,36 @@
+:root {
+  color-scheme: dark;
+
+  /* Colour — a strict black & white palette so the photography carries the colour.
+     Text levels keep WCAG AA contrast on black (≥ 4.5:1 for anything readable). */
+  --color-bg: #000;
+  --color-surface: #0a0a0a;
+  --color-surface-raised: #111;
+  --text-1: #fff;
+  --text-2: rgba(255, 255, 255, 0.76);
+  --text-3: rgba(255, 255, 255, 0.58);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --focus-ring: rgba(255, 255, 255, 0.85);
+
+  /* Type */
+  --font-display: 'Cormorant Garamond Variable', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Montserrat Variable', 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Layout */
+  --gutter: clamp(20px, 5vw, 60px);
+  --content-max: 1400px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-soft: cubic-bezier(0.25, 1, 0.5, 1);
+
+  /* Stacking order */
+  --z-grain: 1;
+  --z-menu: 90;
+  --z-header: 100;
+  --z-progress: 110;
+  --z-lightbox: 200;
+  --z-intro: 300;
+  --z-cursor: 400;
+}

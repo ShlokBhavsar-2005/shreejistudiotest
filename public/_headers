@@ -1,0 +1,15 @@
+# Caching & security headers for Netlify and Cloudflare Pages.
+# (vercel.json carries the same rules for Vercel.)
+
+# Fingerprinted build output and processed photos never change — cache forever.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/photos/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()

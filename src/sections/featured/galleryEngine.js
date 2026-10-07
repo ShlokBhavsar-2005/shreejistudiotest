@@ -1,0 +1,437 @@
+/**
+ * WebGL "circular" gallery (built on OGL): an endless, gently curved strip of
+ * photos that drifts on its own and can be dragged, flicked or scrolled
+ * horizontally.
+ *
+ * Framework-free; the React wrapper (CircularGallery.jsx) owns its lifecycle.
+ */
+import { Camera, Mesh, Plane, Program, Renderer, Texture, Transform } from 'ogl';
+import { capturePointer } from '../../lib/dom.js';
+
+const MEDIA_VERTEX = /* glsl */ `
+  precision highp float;
+  attribute vec3 position;
+  attribute vec2 uv;
+  uniform mat4 modelViewMatrix;
+  uniform mat4 projectionMatrix;
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+// "object-fit: cover" for the texture plus rounded, anti-aliased corners.
+const MEDIA_FRAGMENT = /* glsl */ `
+  precision highp float;
+  uniform vec2 uImageSizes;
+  uniform vec2 uPlaneSizes;
+  uniform sampler2D tMap;
+  uniform float uBorderRadius;
+  uniform float uLoaded;
+  varying vec2 vUv;
+  float roundedBoxSDF(vec2 p, vec2 b, float r) {
+    vec2 d = abs(p) - b;
+    return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - r;
+  }
+  void main() {
+    vec2 ratio = vec2(
+      min((uPlaneSizes.x / uPlaneSizes.y) / (uImageSizes.x / uImageSizes.y), 1.0),
+      min((uPlaneSizes.y / uPlaneSizes.x) / (uImageSizes.y / uImageSizes.x), 1.0)
+    );
+    vec2 uv = vec2(vUv.x * ratio.x + (1.0 - ratio.x) * 0.5, vUv.y * ratio.y + (1.0 - ratio.y) * 0.5);
+    vec3 placeholder = vec3(0.06);
+    vec3 color = mix(placeholder, texture2D(tMap, uv).rgb, uLoaded);
+    float d = roundedBoxSDF(vUv - 0.5, vec2(0.5 - uBorderRadius), uBorderRadius);
+    float alpha = 1.0 - smoothstep(-0.002, 0.002, d);
+    gl_FragColor = vec4(color, alpha);
+  }
+`;
+
+const TEXT_VERTEX = MEDIA_VERTEX;
+const TEXT_FRAGMENT = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tMap;
+  varying vec2 vUv;
+  void main() {
+    vec4 color = texture2D(tMap, vUv);
+    if (color.a < 0.1) discard;
+    gl_FragColor = color;
+  }
+`;
+
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function createTextTexture(gl, text, { font, color, letterSpacing }) {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.font = font;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = letterSpacing;
+  const width = Math.ceil(ctx.measureText(text).width);
+  const height = Math.ceil(parseInt(font.match(/(\d+)px/)?.[1] ?? '48', 10) * 1.3);
+  canvas.width = width + 24;
+  canvas.height = height + 24;
+  ctx.font = font;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = letterSpacing;
+  ctx.fillStyle = color;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+  const texture = new Texture(gl, { generateMipmaps: false });
+  texture.image = canvas;
+  return { texture, aspect: canvas.width / canvas.height };
+}
+
+class Media {
+  constructor({ gl, geometry, scene, image, label, index, length, bend, borderRadius, labelStyle }) {
+    this.index = index;
+    this.length = length;
+    this.bend = bend;
+
+    this.program = new Program(gl, {
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+      vertex: MEDIA_VERTEX,
+      fragment: MEDIA_FRAGMENT,
+      uniforms: {
+        tMap: { value: image.texture },
+        uPlaneSizes: { value: [0, 0] },
+        uImageSizes: { value: image.size ?? [1, 1] },
+        uBorderRadius: { value: borderRadius },
+        uLoaded: { value: image.size ? 1 : 0 },
+      },
+    });
+    this.plane = new Mesh(gl, { geometry, program: this.program });
+    this.plane.setParent(scene);
+    image.onReady((size) => {
+      this.program.uniforms.uImageSizes.value = size;
+      this.program.uniforms.uLoaded.value = 1;
+    });
+
+    const { texture, aspect } = createTextTexture(gl, label, labelStyle);
+    this.labelAspect = aspect;
+    this.label = new Mesh(gl, {
+      geometry: new Plane(gl),
+      program: new Program(gl, { vertex: TEXT_VERTEX, fragment: TEXT_FRAGMENT, uniforms: { tMap: { value: texture } }, transparent: true }),
+    });
+    this.label.setParent(this.plane);
+  }
+
+  resize(screen, viewport) {
+    this.viewport = viewport;
+    const scale = screen.height / 1500;
+    this.plane.scale.y = (viewport.height * (900 * scale)) / screen.height;
+    this.plane.scale.x = (viewport.width * (700 * scale)) / screen.width;
+    this.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
+
+    // Label sits under the photo; its size is relative to the (parent) plane.
+    const labelHeight = 0.13;
+    this.label.scale.set((labelHeight * this.labelAspect * this.plane.scale.y) / this.plane.scale.x, labelHeight, 1);
+    this.label.position.y = -0.5 - labelHeight / 2 - 0.04;
+
+    this.width = this.plane.scale.x + 2; // plane + padding
+    this.widthTotal = this.width * this.length;
+    this.x = this.width * this.index;
+  }
+
+  update(scroll) {
+    // Wrap into [-total/2, total/2] around the centre, so the strip loops
+    // seamlessly in either direction — and is complete even when static.
+    const total = this.widthTotal;
+    let x = (this.x - scroll) % total;
+    if (x < -total / 2) x += total;
+    else if (x > total / 2) x -= total;
+    this.plane.position.x = x;
+    const half = this.viewport.width / 2;
+
+    if (this.bend === 0) {
+      this.plane.position.y = 0;
+      this.plane.rotation.z = 0;
+    } else {
+      const b = Math.abs(this.bend);
+      const radius = (half * half + b * b) / (2 * b);
+      const effectiveX = Math.min(Math.abs(x), half);
+      const arc = radius - Math.sqrt(radius * radius - effectiveX * effectiveX);
+      const angle = Math.sign(x) * Math.asin(effectiveX / radius);
+      this.plane.position.y = this.bend > 0 ? -arc : arc;
+      this.plane.rotation.z = this.bend > 0 ? -angle : angle;
+    }
+  }
+
+  contains(wx, wy) {
+    const { x, y } = this.plane.position;
+    return Math.abs(wx - x) <= this.plane.scale.x / 2 && Math.abs(wy - y) <= this.plane.scale.y / 2;
+  }
+}
+
+/** Shares one texture per URL (the strip repeats items to loop seamlessly). */
+class ImageCache {
+  constructor(gl, onError) {
+    this.gl = gl;
+    this.onError = onError;
+    this.entries = new Map();
+  }
+
+  get(url) {
+    if (this.entries.has(url)) return this.entries.get(url);
+    const texture = new Texture(this.gl, { generateMipmaps: true });
+    const waiters = new Set();
+    const entry = {
+      texture,
+      size: null,
+      onReady: (cb) => (entry.size ? cb(entry.size) : waiters.add(cb)),
+    };
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.decoding = 'async';
+    img.onload = () => {
+      texture.image = img;
+      entry.size = [img.naturalWidth, img.naturalHeight];
+      waiters.forEach((cb) => cb(entry.size));
+      waiters.clear();
+    };
+    img.onerror = () => this.onError?.(new Error(`Failed to load ${url}`));
+    img.src = url;
+    this.entries.set(url, entry);
+    return entry;
+  }
+}
+
+export class GalleryEngine {
+  /**
+   * @param {HTMLElement} container
+   * @param {object} options
+   * @param {{ url: string, label: string }[]} options.items
+   * @param {(index: number) => void} [options.onSelect] tap/click on a photo
+   * @param {(error: Error) => void} [options.onError]   WebGL unavailable or context lost
+   */
+  constructor(container, { items, onSelect, onError, bend = -1, borderRadius = 0.05, autoScroll = true, animateIn = true }) {
+    this.container = container;
+    this.onSelect = onSelect;
+    this.onError = onError;
+    this.scroll = { ease: 0.05, current: 0, target: 0 };
+    this.autoScroll = autoScroll;
+    this.isVisible = true;
+    this.isPageVisible = !document.hidden;
+    this.pointer = null;
+    this.pauseUntil = 0;
+    this.lastTime = 0;
+    this.raf = 0;
+
+    this.renderer = new Renderer({ alpha: true, antialias: true, dpr: Math.min(window.devicePixelRatio || 1, 2) });
+    this.gl = this.renderer.gl;
+    if (!this.gl) throw new Error('WebGL is not available');
+    this.gl.clearColor(0, 0, 0, 0);
+    this.canvas = this.gl.canvas;
+    this.canvas.setAttribute('aria-hidden', 'true');
+    container.appendChild(this.canvas);
+
+    this.camera = new Camera(this.gl, { fov: 45 });
+    this.camera.position.z = 20;
+    this.scene = new Transform();
+    this.geometry = new Plane(this.gl, { widthSegments: 1, heightSegments: 1 });
+    this.images = new ImageCache(this.gl);
+
+    const labelStyle = { font: '500 52px "Montserrat Variable", Montserrat, sans-serif', color: 'rgba(255,255,255,0.88)', letterSpacing: '10px' };
+    // Repeat the list so there is always a plane available to wrap around.
+    const looped = items.concat(items);
+    this.medias = looped.map(
+      (item, index) =>
+        new Media({
+          gl: this.gl,
+          geometry: this.geometry,
+          scene: this.scene,
+          image: this.images.get(item.url),
+          label: item.label.toUpperCase(),
+          index,
+          length: looped.length,
+          bend,
+          borderRadius,
+          labelStyle,
+        }),
+    );
+    this.itemCount = items.length;
+
+    this.resize();
+    // Start a little into the strip; slide forward on first appearance.
+    const start = this.medias[0].width * 1.5;
+    this.scroll.current = start;
+    this.scroll.target = animateIn ? start + this.medias[0].width * 1.5 : start;
+
+    this.bindEvents();
+    this.start();
+  }
+
+  bindEvents() {
+    this.handlers = {
+      pointerdown: (e) => this.onPointerDown(e),
+      pointermove: (e) => this.onPointerMove(e),
+      pointerup: (e) => this.onPointerUp(e),
+      pointercancel: (e) => this.onPointerUp(e, true),
+      wheel: (e) => this.onWheel(e),
+      contextlost: (e) => {
+        e.preventDefault();
+        this.stop();
+        this.onError?.(new Error('WebGL context lost'));
+      },
+      visibility: () => {
+        this.isPageVisible = !document.hidden;
+        this.syncRunning();
+      },
+    };
+    const c = this.container;
+    c.addEventListener('pointerdown', this.handlers.pointerdown);
+    c.addEventListener('pointermove', this.handlers.pointermove);
+    c.addEventListener('pointerup', this.handlers.pointerup);
+    c.addEventListener('pointercancel', this.handlers.pointercancel);
+    c.addEventListener('wheel', this.handlers.wheel, { passive: true });
+    this.canvas.addEventListener('webglcontextlost', this.handlers.contextlost);
+    document.addEventListener('visibilitychange', this.handlers.visibility);
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(c);
+    // Don't render frames nobody can see.
+    this.intersectionObserver = new IntersectionObserver(([entry]) => {
+      this.isVisible = entry.isIntersecting;
+      this.syncRunning();
+    });
+    this.intersectionObserver.observe(c);
+  }
+
+  resize() {
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    if (!width || !height) return;
+    this.screen = { width, height };
+    this.renderer.setSize(width, height);
+    this.camera.perspective({ aspect: width / height });
+    const fov = (this.camera.fov * Math.PI) / 180;
+    const vh = 2 * Math.tan(fov / 2) * this.camera.position.z;
+    this.viewport = { width: vh * this.camera.aspect, height: vh };
+    this.medias.forEach((media) => media.resize(this.screen, this.viewport));
+    if (!this.raf) this.render();
+  }
+
+  get itemWidth() {
+    return this.medias[0].width;
+  }
+
+  /** Move by whole items (keyboard / buttons). */
+  step(direction) {
+    this.pauseUntil = performance.now() + 2500;
+    this.scroll.target += direction * this.itemWidth;
+  }
+
+  /** Index (into the original items) of the photo nearest the centre. */
+  centeredItem() {
+    let best = null;
+    for (const media of this.medias) {
+      const distance = Math.abs(media.plane.position.x);
+      if (!best || distance < best.distance) best = { distance, index: media.index % this.itemCount };
+    }
+    return best?.index ?? 0;
+  }
+
+  onPointerDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    this.pointer = { id: e.pointerId, startX: e.clientX, startY: e.clientY, startScroll: this.scroll.current, moved: false, time: performance.now() };
+  }
+
+  onPointerMove(e) {
+    const p = this.pointer;
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.startX;
+    if (!p.moved && Math.abs(dx) > 6) {
+      p.moved = true;
+      capturePointer(this.container, e.pointerId);
+      this.container.classList.add('is-dragging');
+    }
+    if (!p.moved) return;
+    const maxTravel = this.itemWidth * 2;
+    const target = p.startScroll - dx * 0.05;
+    const delta = target - this.scroll.current;
+    this.scroll.target = Math.abs(delta) > maxTravel ? this.scroll.current + Math.sign(delta) * maxTravel : target;
+  }
+
+  onPointerUp(e, cancelled = false) {
+    const p = this.pointer;
+    if (!p || p.id !== e.pointerId) return;
+    this.pointer = null;
+    this.container.classList.remove('is-dragging');
+    this.pauseUntil = performance.now() + 600;
+    const isTap = !p.moved && !cancelled && performance.now() - p.time < 500;
+    if (isTap && this.onSelect) {
+      const index = this.hitTest(e.clientX, e.clientY);
+      if (index !== null) this.onSelect(index);
+    }
+  }
+
+  onWheel(e) {
+    // Only horizontal gestures (trackpads); vertical wheel keeps scrolling the page.
+    if (Math.abs(e.deltaY) >= Math.abs(e.deltaX)) return;
+    this.scroll.target += Math.sign(e.deltaX) * 0.3;
+    this.pauseUntil = performance.now() + 250;
+  }
+
+  hitTest(clientX, clientY) {
+    const rect = this.container.getBoundingClientRect();
+    const wx = ((clientX - rect.left) / rect.width - 0.5) * this.viewport.width;
+    const wy = (0.5 - (clientY - rect.top) / rect.height) * this.viewport.height;
+    const hit = this.medias.find((media) => media.contains(wx, wy));
+    return hit ? hit.index % this.itemCount : null;
+  }
+
+  syncRunning() {
+    if (this.isVisible && this.isPageVisible) this.start();
+    else this.stop();
+  }
+
+  start() {
+    if (this.raf || this.destroyed) return;
+    this.lastTime = performance.now();
+    this.raf = requestAnimationFrame((t) => this.tick(t));
+  }
+
+  stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  tick(time) {
+    // Normalise to 60fps so speed is the same on 60Hz and 120Hz screens.
+    const frames = Math.min((time - this.lastTime) / (1000 / 60), 4);
+    this.lastTime = time;
+
+    if (this.autoScroll && !this.pointer && time > this.pauseUntil) {
+      this.scroll.target += this.itemWidth * 0.006 * frames;
+    }
+    this.scroll.current = lerp(this.scroll.current, this.scroll.target, 1 - Math.pow(1 - this.scroll.ease, frames));
+    this.render();
+    this.raf = requestAnimationFrame((t) => this.tick(t));
+  }
+
+  render() {
+    if (!this.viewport) return;
+    this.medias.forEach((media) => media.update(this.scroll.current));
+    this.renderer.render({ scene: this.scene, camera: this.camera });
+  }
+
+  destroy() {
+    this.destroyed = true;
+    this.stop();
+    const c = this.container;
+    c.removeEventListener('pointerdown', this.handlers.pointerdown);
+    c.removeEventListener('pointermove', this.handlers.pointermove);
+    c.removeEventListener('pointerup', this.handlers.pointerup);
+    c.removeEventListener('pointercancel', this.handlers.pointercancel);
+    c.removeEventListener('wheel', this.handlers.wheel);
+    this.canvas.removeEventListener('webglcontextlost', this.handlers.contextlost);
+    document.removeEventListener('visibilitychange', this.handlers.visibility);
+    this.resizeObserver.disconnect();
+    this.intersectionObserver.disconnect();
+    // Free the GPU context now rather than waiting for GC (browsers cap live contexts).
+    this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+    this.canvas.remove();
+  }
+}

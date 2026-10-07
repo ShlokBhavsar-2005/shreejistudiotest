@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="color-scheme" content="dark" />
+    <title>Shreeji Studio | Photography by Chirag Bhavsar</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!-- Placeholder photos are served by Unsplash; remove once all photos are local. -->
+    <link rel="preconnect" href="https://images.unsplash.com" />
+    <script>
+      // Decide before first paint whether the homepage intro plays, so the page
+      // underneath never flashes. Once per session; skipped for deep links and
+      // reduced-motion users.
+      (function () {
+        try {
+          var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (location.pathname === '/' && !location.hash && !reduce && !sessionStorage.getItem('ss:intro-seen')) {
+            document.documentElement.setAttribute('data-intro', 'pending');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <!--app-head-->
+  </head>
+  <body>
+    <noscript>
+      <p style="padding: 2rem; font-family: sans-serif; color: #fff; background: #000">
+        Shreeji Studio — photography by Chirag Bhavsar. Please enable JavaScript to view the portfolio,
+        or contact us on WhatsApp at +91 99798 86815.
+      </p>
+    </noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

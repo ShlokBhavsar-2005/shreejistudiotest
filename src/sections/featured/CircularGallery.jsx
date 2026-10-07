@@ -1,0 +1,67 @@
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { prefersReducedMotion } from '../../lib/dom.js';
+import { GalleryEngine } from './galleryEngine.js';
+
+const LABEL_FONT = '500 52px "Montserrat Variable"';
+
+/**
+ * React wrapper around the WebGL gallery engine. `items` must be stable
+ * (memoised or module-level) — a new array rebuilds the scene.
+ */
+export default function CircularGallery({ items, label, animateIn, onSelect, onError }) {
+  const containerRef = useRef(null);
+  const engineRef = useRef(null);
+  const handleSelect = useEffectEvent((index) => onSelect?.(index));
+  const handleError = useEffectEvent((error) => onError?.(error));
+
+  useEffect(() => {
+    let engine = null;
+    let cancelled = false;
+
+    (async () => {
+      // Labels are drawn to a canvas, so the web font must be ready first.
+      await document.fonts?.load(LABEL_FONT).catch(() => {});
+      if (cancelled) return;
+      try {
+        engine = new GalleryEngine(containerRef.current, {
+          items,
+          animateIn,
+          autoScroll: !prefersReducedMotion(),
+          onSelect: (index) => handleSelect(index),
+          onError: (error) => handleError(error),
+        });
+        engineRef.current = engine;
+      } catch (error) {
+        handleError(error);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      engine?.destroy();
+      engineRef.current = null;
+    };
+  }, [items, animateIn]);
+
+  const onKeyDown = (event) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    if (event.key === 'ArrowRight') engine.step(1);
+    else if (event.key === 'ArrowLeft') engine.step(-1);
+    else if (event.key === 'Enter' || event.key === ' ') onSelect?.(engine.centeredItem());
+    else return;
+    event.preventDefault();
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="circular-gallery"
+      role="group"
+      aria-roledescription="carousel"
+      aria-label={label}
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+    />
+  );
+}

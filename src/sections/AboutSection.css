@@ -1,0 +1,141 @@
+.about {
+  position: relative;
+  overflow: hidden;
+  padding-block: 120px;
+}
+
+/* Soft panel behind the portrait column. */
+.about::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 45%;
+  background:
+    linear-gradient(to right, #000 20%, transparent 60%),
+    linear-gradient(to top, #000 0%, transparent 40%),
+    linear-gradient(135deg, #0d0d0d 0%, #161616 100%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.about-inner {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    'head portrait'
+    'body portrait'
+    'stats portrait';
+  grid-template-rows: auto auto 1fr;
+  column-gap: 80px;
+  align-items: start;
+}
+
+.about-head { grid-area: head; }
+
+.about-portrait {
+  grid-area: portrait;
+  position: relative;
+  min-height: 500px;
+  align-self: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0e0e0e, #1a1a1a);
+}
+
+.about-frame {
+  position: absolute;
+  inset: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+
+.about-body {
+  grid-area: body;
+  max-width: 500px;
+  margin-top: 4px;
+  font-size: 0.9rem;
+  line-height: 1.9;
+  color: var(--text-2);
+}
+
+.about-stats {
+  grid-area: stats;
+  display: flex;
+  gap: 50px;
+  margin-top: 40px;
+}
+
+.about-stat {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+
+.about-stat dd {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.about-stat dt {
+  font-size: 0.6rem;
+  font-weight: 500;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* Tablet & mobile: portrait beside the stats, bio underneath. */
+@media (max-width: 1024px) {
+  .about { padding-block: 80px; }
+  .about::before { display: none; }
+
+  .about-inner {
+    grid-template-columns: minmax(0, 68fr) minmax(0, 32fr);
+    grid-template-areas:
+      'head head'
+      'portrait stats'
+      'body body';
+    grid-template-rows: auto;
+    column-gap: 16px;
+  }
+
+  .about-portrait {
+    min-height: 0;
+    aspect-ratio: 4 / 5;
+    align-self: start;
+  }
+
+  .about-stats {
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0;
+    margin-top: 0;
+    align-self: stretch;
+  }
+
+  .about-stat {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 0 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .about-stat:last-child { border-bottom: none; }
+  .about-stat dd { font-size: clamp(1.5rem, 5vw, 2.4rem); }
+  .about-stat dt {
+    font-size: 0.5rem;
+    letter-spacing: 0.15em;
+  }
+
+  .about-body {
+    max-width: none;
+    margin-top: 28px;
+  }
+}
+
+@media (max-width: 768px) {
+  .about { padding-block: 50px; }
+  .about .section-title { white-space: nowrap; }
+}
