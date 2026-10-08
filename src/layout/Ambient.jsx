@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useNavigation } from 'react-router';
 import './Ambient.css';
 
 const FINE_POINTER = '(hover: hover) and (pointer: fine)';
@@ -75,4 +76,20 @@ export function ScrollProgress() {
   }, []);
 
   return <div ref={ref} className="scroll-progress" aria-hidden="true" />;
+}
+
+/**
+ * Indeterminate bar shown while a navigation waits for its page to load, so a
+ * click on a slow connection visibly registers. Appears only after a short delay.
+ */
+export function NavigationProgress() {
+  const navigation = useNavigation();
+  return (
+    <div
+      className={`nav-progress${navigation.state === 'loading' ? ' is-active' : ''}`}
+      role="progressbar"
+      aria-label="Loading page"
+      aria-hidden={navigation.state !== 'loading'}
+    />
+  );
 }

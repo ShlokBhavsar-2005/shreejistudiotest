@@ -14,3 +14,13 @@ export function prefetchPage(name) {
     // A failed prefetch is retried by the real navigation.
   });
 }
+
+/**
+ * Fetch every page chunk once the browser is idle after the first load. They are
+ * small, and having them in hand means later clicks never wait on the network.
+ */
+export function prefetchAllPages() {
+  const run = () => Object.keys(pages).forEach(prefetchPage);
+  if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 4000 });
+  else setTimeout(run, 2000);
+}
