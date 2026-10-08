@@ -16,25 +16,46 @@
 .home-hero-media img {
   /* Subject sits right of centre; keep the face and camera in frame. */
   object-position: 70% 38%;
-  filter: brightness(0.8) contrast(1.05);
-  transform: scale(1.06);
-  transition:
-    opacity 0.8s ease,
-    transform 6s var(--ease-out);
+  filter: brightness(0.74) contrast(1.12);
+  transform-origin: 68% 42%;
 }
 
-.home-hero-media .is-loaded img {
-  transform: scale(1);
-}
-
-/* Darken the top for the header and fade the bottom into the page. */
+/* Vignette: dark edges pull the eye to the subject, the top keeps the header
+   readable and the bottom fades into the page. */
 .home-hero-media::after {
   content: '';
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(to bottom, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 26%),
-    linear-gradient(to top, #000 0%, #000 2%, rgba(0, 0, 0, 0.72) 24%, rgba(0, 0, 0, 0) 55%);
+    radial-gradient(ellipse 75% 85% at 66% 42%, rgba(0, 0, 0, 0) 30%, rgba(0, 0, 0, 0.55) 72%, rgba(0, 0, 0, 0.85) 100%),
+    linear-gradient(to right, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0.35) 28%, rgba(0, 0, 0, 0) 50%, rgba(0, 0, 0, 0.3) 100%),
+    linear-gradient(to bottom, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 28%),
+    linear-gradient(to top, #000 0%, #000 2%, rgba(0, 0, 0, 0.75) 24%, rgba(0, 0, 0, 0) 55%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Slow push-in once the page is revealed (after the intro). */
+  .home-hero.is-revealed .is-loaded img {
+    animation: hero-zoom-in 18s cubic-bezier(0.2, 0.6, 0.35, 1) both;
+  }
+
+  @keyframes hero-zoom-in {
+    from { transform: scale(1); }
+    to { transform: scale(1.14); }
+  }
+
+  /* Scrolling pushes in a little further as the hero leaves. */
+  @supports (animation-timeline: scroll()) {
+    .home-hero-media {
+      animation: hero-scroll-zoom linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 100svh;
+    }
+
+    @keyframes hero-scroll-zoom {
+      to { transform: scale(1.12); }
+    }
+  }
 }
 
 /* ── Name over the photo ── */
@@ -146,6 +167,15 @@
 
   .home-hero-media img {
     object-position: 74% 40%;
+  }
+
+  /* Narrow screens: the crop is mostly subject, so ease the side shading. */
+  .home-hero-media::after {
+    background:
+      radial-gradient(ellipse 110% 80% at 60% 42%, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.6) 100%),
+      linear-gradient(to right, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0) 40%),
+      linear-gradient(to bottom, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 28%),
+      linear-gradient(to top, #000 0%, #000 2%, rgba(0, 0, 0, 0.75) 26%, rgba(0, 0, 0, 0) 58%);
   }
 
   .home-hero-title {

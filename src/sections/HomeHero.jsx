@@ -46,7 +46,7 @@ export default function HomeHero() {
   const [first, ...rest] = site.photographer.split(' ');
 
   return (
-    <section ref={heroRef} className="home-hero" aria-label={`Photography by ${site.photographer}`}>
+    <section ref={heroRef} className={cx('home-hero', revealed && 'is-revealed')} aria-label={`Photography by ${site.photographer}`}>
       <div className="home-hero-media">
         <Photo photo={home.hero} fill priority sizes="100vw" />
       </div>
