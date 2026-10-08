@@ -1,0 +1,19 @@
+// Cloudflare Workers (static assets) deployment. Workers Builds runs
+// `npx wrangler deploy`, which builds the site first and uploads dist/.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "shreeji-studio-portfolio",
+  "compatibility_date": "2026-10-06",
+  "build": {
+    "command": "npm run build"
+  },
+  "assets": {
+    "directory": "./dist",
+    // Every route is prerendered to its own .html file; unknown URLs get a real 404.
+    "not_found_handling": "404-page",
+    "html_handling": "drop-trailing-slash"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

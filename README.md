@@ -158,6 +158,10 @@ the page: if it can't run, the page is revealed automatically.
 
 `npm run build` produces a fully static `dist/` folder.
 
+- **Cloudflare Workers** (current host) — the Worker is connected to the GitHub
+  repo, so pushing to `master` deploys. `wrangler.jsonc` holds the settings
+  (it runs the build, serves `dist/`, returns `404.html` for unknown URLs) and
+  `.node-version` pins Node 22. Deploy by hand with `npx wrangler deploy`.
 - **Netlify / Cloudflare Pages** — build command `npm run build`, publish `dist`.
   `public/_headers` sets long-term caching for `/assets` and `/photos` plus
   security headers; unknown URLs get `404.html`.
