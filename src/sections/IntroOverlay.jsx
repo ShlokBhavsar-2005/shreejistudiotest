@@ -78,29 +78,51 @@ export default function IntroOverlay() {
       );
     };
 
-    // Two frames, then a quiet moment, so the first paint of the page underneath
-    // (fonts, hero photo, layout) is done before anything moves.
-    const settle = () =>
-      Promise.race([
-        new Promise((resolve) =>
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() =>
-              window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60),
-            ),
-          ),
-        ),
-        sleep(900),
-      ]);
+    // Resolves once the browser has drawn `count` frames in a row without a hitch —
+    // i.e. the page underneath has finished its first layout, paint and decoding.
+    const smoothFrames = (count) =>
+      new Promise((resolve) => {
+        let last = performance.now();
+        let streak = 0;
+        const tick = (now) => {
+          // 50ms tolerates 30 fps battery-saver modes; real stalls are longer.
+          streak = now - last < 50 ? streak + 1 : 0;
+          last = now;
+          if (streak >= count || cancelled) resolve();
+          else requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+
+    const pageLoaded = () =>
+      document.readyState === 'complete'
+        ? Promise.resolve()
+        : new Promise((resolve) => window.addEventListener('load', resolve, { once: true }));
+
+    // Hold a plain black screen until everything the first view needs is ready, so the
+    // letters run on a quiet main thread instead of stalling and then jumping ahead.
+    const prepare = async () => {
+      const ignoreFailure = (promise) => Promise.resolve(promise).catch(() => {});
+      await Promise.all(
+        [
+          // The display font itself (fonts.ready can resolve before it is even requested),
+          // so the letters never swap typeface — and width — mid-animation.
+          document.fonts?.load(`300 64px ${getComputedStyle(logo).fontFamily}`, site.name),
+          pageLoaded(),
+          // Decode the hero photo now rather than while the letters are moving.
+          document.querySelector('.home-hero img')?.decode(),
+        ].map(ignoreFailure),
+      );
+      // Fonts the rest of the first view requested meanwhile (hero title, header).
+      await ignoreFailure(document.fonts?.ready);
+      await smoothFrames(8);
+    };
 
     const play = async () => {
-      // Wait for the display font itself — fonts.ready can resolve before it has even been
-      // requested — so the letters never swap typeface (and width) mid-animation.
-      await Promise.race([
-        document.fonts?.load(`300 64px ${getComputedStyle(logo).fontFamily}`, site.name),
-        sleep(2500),
-      ]).catch(() => {});
-      await settle();
+      // Capped, so a slow connection never leaves the screen black for long.
+      await Promise.race([prepare(), sleep(5000)]);
       if (cancelled || skipping) return;
+      overlay.classList.add('is-started');
 
       const chars = [...logo.querySelectorAll('.intro-char')];
       await Promise.all(

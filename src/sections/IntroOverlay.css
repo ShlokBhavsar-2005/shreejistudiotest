@@ -51,6 +51,9 @@
   text-transform: uppercase;
   color: var(--text-3);
   opacity: 0;
+}
+
+.intro.is-started .intro-hint {
   animation: intro-hint-in 0.8s ease 1.4s forwards;
 }
 
