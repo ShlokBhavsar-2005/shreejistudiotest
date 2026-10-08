@@ -7,6 +7,7 @@
  * previews see them without running JavaScript). Pure — no DOM, no Vite.
  */
 import { absoluteUrl, site } from '../config/site.js';
+import { home } from '../content/home.js';
 import { categories, featured, getCategory } from '../content/portfolio.js';
 import { getService, services } from '../content/services.js';
 import { unsplashUrl } from './photo-source.js';
@@ -111,6 +112,7 @@ export function buildRouteMeta(pathname, manifest = {}) {
       title: `${site.name} | Photography by ${site.photographer}, ${site.location.city}`,
       description: site.description,
       image,
+      preloadPhoto: home.hero,
       jsonLd: [
         businessJsonLd(image),
         { '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, url: absoluteUrl('/') },

@@ -71,6 +71,7 @@ All text and data live in plain JS files — no component changes needed:
 | File | Contents |
 |---|---|
 | `src/config/site.js` | Name, domain, contact details, social links, stats |
+| `src/content/home.js` | Homepage hero photo |
 | `src/content/portfolio.js` | Categories (title, tagline, SEO description, cover, hero, gallery) and the homepage featured strip |
 | `src/content/services.js` | Services (summary, intro, details, inclusions, related category) |
 | `src/content/about.js` | Bio and portrait |

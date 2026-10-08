@@ -54,6 +54,18 @@
   font-weight: 400;
   letter-spacing: 0.35em;
   color: var(--text-3);
+  transform-origin: 0 0;
+}
+
+/* On the homepage hero the subtitle floats large over the photo (see HomeHero). */
+.site-logo-sub[data-hero-subtitle='floating'] {
+  color: color-mix(in srgb, var(--text-3), #fff calc((1 - var(--hero-progress, 0)) * 100%));
+  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.55);
+  transition: opacity 0.3s ease;
+}
+
+.site-header.is-menu-open .site-logo-sub[data-hero-subtitle='floating'] {
+  opacity: 0;
 }
 
 /* ── Desktop navigation ── */

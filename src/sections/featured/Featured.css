@@ -1,5 +1,5 @@
 .featured {
-  padding-top: 80px;
+  padding-top: 40px;
 }
 
 .featured-stage {
@@ -124,6 +124,6 @@
 }
 
 @media (max-width: 768px) {
-  .featured { padding-top: 70px; }
+  .featured { padding-top: 24px; }
   .featured-stage { height: 380px; }
 }

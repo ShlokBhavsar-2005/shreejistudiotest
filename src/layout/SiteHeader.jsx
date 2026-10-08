@@ -83,7 +83,7 @@ export default function SiteHeader() {
         <span className="site-logo-text" data-intro-target="">
           {site.name}
         </span>
-        <span className="site-logo-sub">Photography by {site.photographer}</span>
+        <span className="site-logo-sub" data-hero-subtitle="">Photography by {site.photographer}</span>
       </Link>
 
       <nav className="desktop-nav" aria-label="Main">
