@@ -21,6 +21,7 @@ export default function IntroOverlay() {
   const [active, setActive] = useState(() => getIntroPhase() === 'pending');
   const overlayRef = useRef(null);
   const logoRef = useRef(null);
+  const backdropRef = useRef(null);
 
   useEffect(() => {
     if (!active) return undefined;
@@ -28,6 +29,7 @@ export default function IntroOverlay() {
 
     const overlay = overlayRef.current;
     const logo = logoRef.current;
+    const backdrop = backdropRef.current;
     const running = new Set();
     let cancelled = false;
     let skipping = false;
@@ -76,9 +78,28 @@ export default function IntroOverlay() {
       );
     };
 
+    // Two frames, then a quiet moment, so the first paint of the page underneath
+    // (fonts, hero photo, layout) is done before anything moves.
+    const settle = () =>
+      Promise.race([
+        new Promise((resolve) =>
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() =>
+              window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 400 }) : setTimeout(resolve, 60),
+            ),
+          ),
+        ),
+        sleep(900),
+      ]);
+
     const play = async () => {
-      // Wait for the display font so letter widths — and the landing spot — are final.
-      await Promise.race([document.fonts?.ready, sleep(1200)]);
+      // Wait for the display font itself — fonts.ready can resolve before it has even been
+      // requested — so the letters never swap typeface (and width) mid-animation.
+      await Promise.race([
+        document.fonts?.load(`300 64px ${getComputedStyle(logo).fontFamily}`, site.name),
+        sleep(2500),
+      ]).catch(() => {});
+      await settle();
       if (cancelled || skipping) return;
 
       const chars = [...logo.querySelectorAll('.intro-char')];
@@ -100,7 +121,8 @@ export default function IntroOverlay() {
       // Fade the page in underneath while the wordmark flies to the header logo.
       setIntroPhase('landing');
       const flights = [
-        run(overlay.animate([{ backgroundColor: '#000' }, { backgroundColor: 'rgba(0, 0, 0, 0)' }], { duration: FLY_MS, easing: SOFT_OUT, fill: 'forwards' })),
+        // Opacity (not background-color) so the fade runs on the compositor.
+        run(backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FLY_MS, easing: SOFT_OUT, fill: 'forwards' })),
       ];
       const target = document.querySelector('[data-intro-target]')?.getBoundingClientRect();
       if (target?.width) {
@@ -136,6 +158,7 @@ export default function IntroOverlay() {
 
   return createPortal(
     <div ref={overlayRef} className="intro" aria-hidden="true">
+      <div ref={backdropRef} className="intro-backdrop" />
       <p ref={logoRef} className="intro-logo">
         {[...site.name].map((char, i) =>
           char === ' ' ? (

@@ -17,7 +17,12 @@ const PAGE_MODULES = {
   notFound: 'src/pages/NotFoundPage.jsx',
 };
 
-const FONT_PRELOADS = [/cormorant-garamond-latin-wght-normal-[\w-]+\.woff2$/, /montserrat-latin-wght-normal-[\w-]+\.woff2$/];
+const FONT_PRELOADS = [
+  /cormorant-garamond-latin-wght-normal-[\w-]+\.woff2$/,
+  // The homepage hero name and the header subtitle are set in the italic.
+  /cormorant-garamond-latin-wght-italic-[\w-]+\.woff2$/,
+  /montserrat-latin-wght-normal-[\w-]+\.woff2$/,
+];
 
 const escapeAttr = (value) =>
   String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

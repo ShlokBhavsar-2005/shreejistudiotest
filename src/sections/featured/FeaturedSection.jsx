@@ -45,8 +45,9 @@ export default function FeaturedSection() {
     hasAnimatedIn = true;
   }, []);
 
-  // Mount the gallery as the intro hands over, so it glides in with the page.
-  const introCovering = introPhase === 'pending' || introPhase === 'playing';
+  // Mount the gallery once the intro has finished: setting up WebGL mid-intro would
+  // compete with the logo animation (and the gallery sits below the hero anyway).
+  const introCovering = introPhase !== null;
 
   return (
     <section className="featured" aria-labelledby="featured-heading">
