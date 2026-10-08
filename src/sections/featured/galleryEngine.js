@@ -165,12 +165,23 @@ class Media {
   }
 }
 
-/** Shares one texture per URL (the strip repeats items to loop seamlessly). */
+const IMAGE_RETRIES = 3;
+
+/**
+ * Shares one texture per URL (the strip repeats items to loop seamlessly).
+ * A failed download is retried with backoff, so a flaky connection leaves a
+ * card blank for a moment rather than for good.
+ */
 class ImageCache {
-  constructor(gl, onError) {
+  constructor(gl) {
     this.gl = gl;
-    this.onError = onError;
     this.entries = new Map();
+    this.timers = new Set();
+  }
+
+  destroy() {
+    this.timers.forEach(clearTimeout);
+    this.timers.clear();
   }
 
   get(url) {
@@ -182,17 +193,30 @@ class ImageCache {
       size: null,
       onReady: (cb) => (entry.size ? cb(entry.size) : waiters.add(cb)),
     };
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.decoding = 'async';
-    img.onload = () => {
-      texture.image = img;
-      entry.size = [img.naturalWidth, img.naturalHeight];
-      waiters.forEach((cb) => cb(entry.size));
-      waiters.clear();
+    const load = (attempt) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.decoding = 'async';
+      img.onload = () => {
+        texture.image = img;
+        entry.size = [img.naturalWidth, img.naturalHeight];
+        waiters.forEach((cb) => cb(entry.size));
+        waiters.clear();
+      };
+      img.onerror = () => {
+        if (attempt >= IMAGE_RETRIES) {
+          if (import.meta.env.DEV) console.warn(`[gallery] Failed to load ${url}`);
+          return;
+        }
+        const id = setTimeout(() => {
+          this.timers.delete(id);
+          load(attempt + 1);
+        }, 1000 * 2 ** attempt);
+        this.timers.add(id);
+      };
+      img.src = url;
     };
-    img.onerror = () => this.onError?.(new Error(`Failed to load ${url}`));
-    img.src = url;
+    load(0);
     this.entries.set(url, entry);
     return entry;
   }
@@ -420,6 +444,7 @@ export class GalleryEngine {
   destroy() {
     this.destroyed = true;
     this.stop();
+    this.images.destroy();
     const c = this.container;
     c.removeEventListener('pointerdown', this.handlers.pointerdown);
     c.removeEventListener('pointermove', this.handlers.pointermove);
