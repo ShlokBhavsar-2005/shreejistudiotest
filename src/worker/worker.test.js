@@ -182,11 +182,32 @@ describe('dashboard API', () => {
     expect(res.status).toBe(200);
     const result = await res.json();
     expect(result.build.triggered).toBe(true);
-    expect(fetchMock).toHaveBeenCalledWith(env.DEPLOY_HOOK_URL, { method: 'POST' });
+    expect(fetchMock).toHaveBeenCalledWith(env.DEPLOY_HOOK_URL, expect.objectContaining({ method: 'POST' }));
     expect(JSON.parse(new TextDecoder().decode(env.PHOTOS.objects.get('content/published.json').body)).home.hero.photo).toBe('first-dance-abc123');
     expect((await (await call('/api/admin/history')).json()).items).toHaveLength(1);
     expect((await (await call('/api/admin/content')).json()).unpublished).toBe(false);
     fetchMock.mockRestore();
+  });
+
+  it('treats an already-queued build as success and tolerates a pasted, quoted hook URL', async () => {
+    env.DEPLOY_HOOK_URL = '  "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/test"\n';
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ success: false, errors: [{ message: 'exists' }], result: { already_exists: true } }), { status: 409 }));
+    const { etag } = await (await call('/api/admin/content', { method: 'PUT', body: contentWithPhoto(), headers: { 'If-Match': 'none' } })).json();
+    const result = await (await call('/api/admin/publish', { method: 'POST', body: { etag } })).json();
+    expect(result.build).toEqual({ triggered: true, queued: true });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/test');
+    vi.restoreAllMocks();
+  });
+
+  it('reports why a rebuild request was refused', async () => {
+    env.DEPLOY_HOOK_URL = 'https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/bad';
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ success: false, errors: [{ message: 'Deploy hook not found' }] }), { status: 404 }));
+    const { etag } = await (await call('/api/admin/content', { method: 'PUT', body: contentWithPhoto(), headers: { 'If-Match': 'none' } })).json();
+    const result = await (await call('/api/admin/publish', { method: 'POST', body: { etag } })).json();
+    expect(result.build).toEqual({ triggered: false, message: 'Cloudflare answered 404: Deploy hook not found' });
+    vi.restoreAllMocks();
   });
 
   it('cleans up deleted photos on a later publish, never ones the live site or a fresh upload uses', async () => {

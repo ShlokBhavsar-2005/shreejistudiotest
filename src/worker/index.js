@@ -145,13 +145,36 @@ async function cleanUpPhotos(env, keep) {
   return removed;
 }
 
+/**
+ * Starts a Workers Builds build through the deploy hook. A build that is
+ * already queued for the branch counts as success: it will fetch the newest
+ * published content when it runs.
+ */
 async function triggerRebuild(env) {
-  if (!env.DEPLOY_HOOK_URL) return { triggered: false, message: 'Rebuild hook is not configured' };
+  // Pasting the secret into a terminal can add quotes, spaces or a newline.
+  const url = String(env.DEPLOY_HOOK_URL ?? '')
+    .trim()
+    .replace(/^["']|["']$/g, '');
+  if (!url) return { triggered: false, message: 'Rebuild hook is not configured' };
   try {
-    const response = await fetch(env.DEPLOY_HOOK_URL, { method: 'POST' });
-    if (!response.ok) return { triggered: false, message: `Rebuild request failed (${response.status})` };
-    return { triggered: true };
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'user-agent': 'shreeji-dashboard/1.0', accept: 'application/json' },
+    });
+    const text = await response.text();
+    let body = null;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // Not JSON; reported below.
+    }
+    console.log('Deploy hook response', response.status, text.slice(0, 500));
+    if (response.ok && body?.success !== false) return { triggered: true, queued: Boolean(body?.result?.already_exists) };
+    if (body?.result?.already_exists) return { triggered: true, queued: true };
+    const reason = body?.errors?.map((e) => e.message).join('; ') || text.slice(0, 160) || response.statusText;
+    return { triggered: false, message: `Cloudflare answered ${response.status}: ${reason}` };
   } catch (error) {
+    console.error('Deploy hook request failed', error);
     return { triggered: false, message: `Rebuild request failed: ${error.message}` };
   }
 }

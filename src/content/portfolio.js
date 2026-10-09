@@ -125,16 +125,16 @@ export const categories = defaultCategories.map((category) => applyCategory(cate
 
 export const getCategory = (slug) => categories.find((c) => c.slug === slug) ?? null;
 
-/** Photos shown in the homepage WebGL gallery; each links to its category. */
+/** Photos floating in the homepage WebGL gallery (tap one to see it larger). */
 const byDefault = (slug, index) => defaultCategories.find((c) => c.slug === slug).photos[index];
 export const defaultFeatured = [
-  { category: 'wedding', photo: byDefault('wedding', 0) },
-  { category: 'interior', photo: byDefault('interior', 0) },
-  { category: 'product', photo: byDefault('product', 0) },
-  { category: 'events', photo: byDefault('events', 0) },
-  { category: 'wedding', photo: byDefault('wedding', 4) },
-  { category: 'interior', photo: byDefault('interior', 2) },
-  { category: 'events', photo: byDefault('events', 2) },
-].map((item) => ({ ...item, label: getCategory(item.category).title }));
+  { photo: byDefault('wedding', 0) },
+  { photo: byDefault('interior', 0) },
+  { photo: byDefault('product', 0) },
+  { photo: byDefault('events', 0) },
+  { photo: byDefault('wedding', 4) },
+  { photo: byDefault('interior', 2) },
+  { photo: byDefault('events', 2) },
+];
 
-export const featured = publishedFeatured(published, categories) ?? defaultFeatured;
+export const featured = publishedFeatured(published) ?? defaultFeatured;

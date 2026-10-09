@@ -56,24 +56,15 @@
 .featured-fallback-card {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  width: 100%;
   height: 100%;
-  text-decoration: none;
+  cursor: zoom-in;
 }
 
 .featured-fallback-card .photo {
   flex: 1;
   aspect-ratio: auto;
   border-radius: 6px;
-}
-
-.featured-fallback-card span:last-child {
-  text-align: center;
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
-  color: var(--text-2);
 }
 
 /* ── Caption ── */
@@ -126,4 +117,82 @@
 @media (max-width: 768px) {
   .featured { padding-top: 24px; }
   .featured-stage { height: 380px; }
+}
+
+/* ── Enlarged photo ── */
+.featured-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-lightbox);
+  display: grid;
+  place-items: center;
+  padding: clamp(16px, 5vw, 64px);
+  background: rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(18px) saturate(0.9);
+  backdrop-filter: blur(18px) saturate(0.9);
+  cursor: zoom-out;
+  animation: featured-viewer-in 0.32s var(--ease-out) both;
+}
+
+.featured-viewer-photo {
+  position: relative;
+  width: min(100%, 1100px);
+  height: min(100%, 82svh);
+  cursor: default;
+  animation: featured-photo-in 0.45s var(--ease-out) both;
+}
+
+/* The photo is fitted inside the frame, so the frame's colour/blur placeholder
+   would show as a panel around it; the blurred page is the backdrop instead. */
+.featured-viewer-photo .photo {
+  background: none !important;
+}
+
+.featured-viewer-photo img {
+  filter: drop-shadow(0 24px 60px rgba(0, 0, 0, 0.6));
+}
+
+.featured-viewer.is-closing {
+  animation: featured-viewer-out 0.28s ease both;
+}
+
+.featured-viewer.is-closing .featured-viewer-photo {
+  animation: featured-photo-out 0.28s ease both;
+}
+
+.featured-viewer-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: 16px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.45);
+  transition: background-color 0.2s ease;
+}
+
+.featured-viewer-close:hover {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.featured-viewer-close svg {
+  width: 20px;
+  height: 20px;
+}
+
+@keyframes featured-viewer-in {
+  from { opacity: 0; }
+}
+@keyframes featured-viewer-out {
+  to { opacity: 0; }
+}
+@keyframes featured-photo-in {
+  from { opacity: 0; transform: scale(0.92); }
+}
+@keyframes featured-photo-out {
+  to { opacity: 0; transform: scale(0.96); }
 }

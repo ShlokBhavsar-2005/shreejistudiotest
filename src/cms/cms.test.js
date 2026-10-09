@@ -29,13 +29,14 @@ describe('validateContent', () => {
     const content = withPhotos('first-dance-abc123', 'cover-def456');
     content.home.hero = { photo: 'cover-def456', focus: [30, 70] };
     content.categories.wedding = { cover: null, hero: { photo: 'cover-def456' }, photos: ['first-dance-abc123', 'first-dance-abc123'] };
-    content.featured = [{ photo: 'first-dance-abc123', category: 'wedding' }];
+    content.featured = [{ photo: 'first-dance-abc123', category: 'wedding' }]; // old field: dropped
     content.extra = 'ignored';
     const clean = validateContent(content);
     expect(clean.extra).toBeUndefined();
     expect(clean.categories.wedding.photos).toEqual(['first-dance-abc123']);
     expect(clean.categories.wedding.hero.focus).toEqual([50, 50]);
     expect(clean.home.hero.focus).toEqual([30, 70]);
+    expect(clean.featured).toEqual([{ photo: 'first-dance-abc123' }]);
   });
 
   it('rejects references to photos that are not in the library', () => {
@@ -95,16 +96,13 @@ describe('apply published content', () => {
     expect(resolved.sources[0]).toEqual({ type: 'image/avif', srcset: expect.stringContaining(`${base}/b-photo-2/2400.avif 2400w`) });
   });
 
-  it('builds the circular gallery only from known categories and photos', () => {
+  it('builds the circular gallery from library photos only', () => {
     const published = { base, content: withPhotos('a-photo-1') };
-    published.content.featured = [
-      { photo: 'a-photo-1', category: 'wedding' },
-      { photo: 'a-photo-1', category: 'unknown' },
-    ];
-    const items = publishedFeatured(published, [category]);
+    published.content.featured = [{ photo: 'a-photo-1' }, { photo: 'gone-000000' }];
+    const items = publishedFeatured(published);
     expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ category: 'wedding', label: 'Wedding' });
-    expect(publishedFeatured({ base, content: emptyContent() }, [category])).toBeNull();
+    expect(items[0].photo.id).toBe('a-photo-1');
+    expect(publishedFeatured({ base, content: emptyContent() })).toBeNull();
     expect(slotPhoto(published, { photo: 'nope' })).toBeNull();
   });
 });

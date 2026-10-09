@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { prefetchPage } from '../../app/routes.js';
 import { ArrowRightIcon } from '../../components/Icons.jsx';
 import Photo from '../../components/Photo/Photo.jsx';
@@ -8,28 +8,29 @@ import { featured } from '../../content/portfolio.js';
 import { useIntroPhase } from '../../hooks/index.js';
 import { scrollToSection } from '../../lib/dom.js';
 import { photoUrl } from '../../lib/photos.js';
+import FeaturedViewer from './FeaturedViewer.jsx';
 import { isWebGLAvailable } from './webgl.js';
 import './Featured.css';
 
 // The WebGL engine (and OGL) load in their own chunk.
 const CircularGallery = lazy(() => import('./CircularGallery.jsx'));
 
-const galleryItems = featured.map((item) => ({ url: photoUrl(item.photo, 960), label: item.label }));
-const GALLERY_LABEL = 'Featured work. Use the arrow keys to browse and Enter to open a category.';
+// Just the photos — no captions under them.
+const galleryItems = featured.map((item) => ({ url: photoUrl(item.photo, 960) }));
+const GALLERY_LABEL = 'Featured work. Use the arrow keys to browse and Enter to view a photo.';
 
 // Slide the strip in on its first appearance only, not on every return to the homepage.
 let hasAnimatedIn = false;
 
 /** Static fallback when WebGL is unavailable: a swipeable row of photos. */
-function GalleryFallback() {
+function GalleryFallback({ onSelect }) {
   return (
     <ul className="featured-fallback" role="list" aria-label="Featured work">
       {featured.map((item, i) => (
         <li key={i}>
-          <Link to={`/portfolio/${item.category}`} className="featured-fallback-card">
+          <button type="button" className="featured-fallback-card" onClick={() => onSelect(i)} aria-label={`View ${item.photo.alt || 'photo'}`}>
             <Photo photo={item.photo} sizes="(max-width: 768px) 70vw, 320px" />
-            <span>{item.label}</span>
-          </Link>
+          </button>
         </li>
       ))}
     </ul>
@@ -37,8 +38,9 @@ function GalleryFallback() {
 }
 
 export default function FeaturedSection() {
-  const navigate = useNavigate();
   const introPhase = useIntroPhase();
+  // The photo shown enlarged (the gallery holds still meanwhile).
+  const [viewing, setViewing] = useState(null);
   const [useWebGL, setUseWebGL] = useState(isWebGLAvailable);
   const [animateIn] = useState(() => !hasAnimatedIn);
   useEffect(() => {
@@ -59,15 +61,17 @@ export default function FeaturedSection() {
                 items={galleryItems}
                 label={GALLERY_LABEL}
                 animateIn={animateIn}
-                onSelect={(index) => navigate(`/portfolio/${featured[index].category}`)}
+                paused={viewing !== null}
+                onSelect={setViewing}
                 onError={() => setUseWebGL(false)}
               />
             </Suspense>
           )
         ) : (
-          <GalleryFallback />
+          <GalleryFallback onSelect={setViewing} />
         )}
       </div>
+      {viewing !== null && <FeaturedViewer photo={featured[viewing].photo} onClose={() => setViewing(null)} />}
 
       <div className="featured-caption container">
         <h1 id="featured-heading">

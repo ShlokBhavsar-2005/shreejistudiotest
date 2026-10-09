@@ -31,14 +31,8 @@ export function applyService(service, published) {
   return hero ? { ...service, hero } : service;
 }
 
-/** The circular gallery, or null to keep the default selection. */
-export function publishedFeatured(published, categories) {
-  const items = (published?.content?.featured ?? [])
-    .map((item) => {
-      const category = categories.find((c) => c.slug === item.category);
-      const photo = slotPhoto(published, item.photo);
-      return category && photo ? { category: category.slug, photo, label: category.title } : null;
-    })
-    .filter(Boolean);
-  return items.length ? items : null;
+/** The circular gallery's photos, or null to keep the default selection. */
+export function publishedFeatured(published) {
+  const items = (published?.content?.featured ?? []).map((item) => slotPhoto(published, item.photo)).filter(Boolean);
+  return items.length ? items.map((photo) => ({ photo })) : null;
 }

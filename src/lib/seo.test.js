@@ -71,7 +71,7 @@ describe('content', () => {
     for (const category of categories.filter((c) => c.service)) {
       expect(services.some((s) => s.slug === category.service)).toBe(true);
     }
-    for (const item of featured) expect(categories.some((c) => c.slug === item.category)).toBe(true);
+    for (const item of featured) expect(item.photo?.alt?.length).toBeGreaterThan(3);
   });
 
   it('uses a valid production URL and WhatsApp number', () => {

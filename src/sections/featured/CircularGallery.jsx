@@ -8,9 +8,13 @@ const LABEL_FONT = '500 52px "Montserrat Variable"';
  * React wrapper around the WebGL gallery engine. `items` must be stable
  * (memoised or module-level) — a new array rebuilds the scene.
  */
-export default function CircularGallery({ items, label, animateIn, onSelect, onError }) {
+export default function CircularGallery({ items, label, animateIn, paused = false, onSelect, onError }) {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
+  const pausedRef = useRef(paused);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
   const handleSelect = useEffectEvent((index) => onSelect?.(index));
   const handleError = useEffectEvent((error) => onError?.(error));
 
@@ -19,8 +23,8 @@ export default function CircularGallery({ items, label, animateIn, onSelect, onE
     let cancelled = false;
 
     (async () => {
-      // Labels are drawn to a canvas, so the web font must be ready first.
-      await document.fonts?.load(LABEL_FONT).catch(() => {});
+      // Labels (if any) are drawn to a canvas, so the web font must be ready first.
+      if (items.some((item) => item.label)) await document.fonts?.load(LABEL_FONT).catch(() => {});
       if (cancelled) return;
       try {
         engine = new GalleryEngine(containerRef.current, {
@@ -31,6 +35,7 @@ export default function CircularGallery({ items, label, animateIn, onSelect, onE
           onError: (error) => handleError(error),
         });
         engineRef.current = engine;
+        engine.setHeld(pausedRef.current);
       } catch (error) {
         handleError(error);
       }
@@ -42,6 +47,10 @@ export default function CircularGallery({ items, label, animateIn, onSelect, onE
       engineRef.current = null;
     };
   }, [items, animateIn]);
+
+  useEffect(() => {
+    engineRef.current?.setHeld(paused);
+  }, [paused]);
 
   const onKeyDown = (event) => {
     const engine = engineRef.current;

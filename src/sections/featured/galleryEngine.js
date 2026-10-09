@@ -109,13 +109,16 @@ class Media {
       this.program.uniforms.uLoaded.value = 1;
     });
 
-    const { texture, aspect } = createTextTexture(gl, label, labelStyle);
-    this.labelAspect = aspect;
-    this.label = new Mesh(gl, {
-      geometry: new Plane(gl),
-      program: new Program(gl, { vertex: TEXT_VERTEX, fragment: TEXT_FRAGMENT, uniforms: { tMap: { value: texture } }, transparent: true }),
-    });
-    this.label.setParent(this.plane);
+    // Optional caption under the photo.
+    if (label) {
+      const { texture, aspect } = createTextTexture(gl, label, labelStyle);
+      this.labelAspect = aspect;
+      this.label = new Mesh(gl, {
+        geometry: new Plane(gl),
+        program: new Program(gl, { vertex: TEXT_VERTEX, fragment: TEXT_FRAGMENT, uniforms: { tMap: { value: texture } }, transparent: true }),
+      });
+      this.label.setParent(this.plane);
+    }
   }
 
   resize(screen, viewport) {
@@ -126,9 +129,11 @@ class Media {
     this.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
 
     // Label sits under the photo; its size is relative to the (parent) plane.
-    const labelHeight = 0.13;
-    this.label.scale.set((labelHeight * this.labelAspect * this.plane.scale.y) / this.plane.scale.x, labelHeight, 1);
-    this.label.position.y = -0.5 - labelHeight / 2 - 0.04;
+    if (this.label) {
+      const labelHeight = 0.13;
+      this.label.scale.set((labelHeight * this.labelAspect * this.plane.scale.y) / this.plane.scale.x, labelHeight, 1);
+      this.label.position.y = -0.5 - labelHeight / 2 - 0.04;
+    }
 
     this.width = this.plane.scale.x + 2; // plane + padding
     this.widthTotal = this.width * this.length;
@@ -226,7 +231,7 @@ export class GalleryEngine {
   /**
    * @param {HTMLElement} container
    * @param {object} options
-   * @param {{ url: string, label: string }[]} options.items
+   * @param {{ url: string, label?: string }[]} options.items
    * @param {(index: number) => void} [options.onSelect] tap/click on a photo
    * @param {(error: Error) => void} [options.onError]   WebGL unavailable or context lost
    */
@@ -267,7 +272,7 @@ export class GalleryEngine {
           geometry: this.geometry,
           scene: this.scene,
           image: this.images.get(item.url),
-          label: item.label.toUpperCase(),
+          label: item.label?.toUpperCase(),
           index,
           length: looped.length,
           bend,
@@ -406,6 +411,12 @@ export class GalleryEngine {
     return hit ? hit.index % this.itemCount : null;
   }
 
+  /** Holds the strip still (e.g. while a photo is open); it eases back into motion when released. */
+  setHeld(held) {
+    if (this.held && !held) this.pauseUntil = performance.now() + 350;
+    this.held = held;
+  }
+
   syncRunning() {
     if (this.isVisible && this.isPageVisible) this.start();
     else this.stop();
@@ -427,7 +438,7 @@ export class GalleryEngine {
     const frames = Math.min((time - this.lastTime) / (1000 / 60), 4);
     this.lastTime = time;
 
-    if (this.autoScroll && !this.pointer && time > this.pauseUntil) {
+    if (this.autoScroll && !this.pointer && !this.held && time > this.pauseUntil) {
       this.scroll.target += this.itemWidth * 0.006 * frames;
     }
     this.scroll.current = lerp(this.scroll.current, this.scroll.target, 1 - Math.pow(1 - this.scroll.ease, frames));

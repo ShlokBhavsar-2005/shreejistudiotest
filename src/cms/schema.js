@@ -8,7 +8,7 @@
  *     schema: 1,
  *     photos:     { [id]: Photo },              // the library
  *     home:       { hero: Slot | null },
- *     featured:   [{ photo: id, category: slug }],   // homepage circular gallery
+ *     featured:   [{ photo: id }],                   // homepage circular gallery
  *     categories: { [slug]: { cover: Slot|null, hero: Slot|null, photos: id[] } },
  *     about:      { portrait: Slot | null },
  *     services:   { [slug]: { hero: Slot | null } },
@@ -197,8 +197,8 @@ export function validateContent(input) {
     photos,
     home: { hero: slot(input.home?.hero, 'Homepage hero') },
     featured: featured.map((item, i) => {
-      if (!isObject(item) || !SLUG_PATTERN.test(item.category ?? '')) fail(`Circular gallery item ${i + 1} is malformed`);
-      return { photo: photoId(item.photo, `Circular gallery item ${i + 1}`), category: item.category };
+      if (!isObject(item)) fail(`Circular gallery item ${i + 1} is malformed`);
+      return { photo: photoId(item.photo, `Circular gallery item ${i + 1}`) };
     }),
     categories: slugMap(input.categories, 'Category', (c, where) => {
       const list = Array.isArray(c.photos) ? c.photos : [];
