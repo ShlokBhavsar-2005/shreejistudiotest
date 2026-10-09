@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { site } from '../config/site.js';
-import { api } from './api.js';
+import { api, setUnauthorizedHandler } from './api.js';
 import { AdminContext, cx } from './AdminContext.js';
+import LoginForm from './LoginForm.jsx';
 import { createUploadQueue } from './processing/uploadQueue.js';
 import CategoriesSection from './sections/CategoriesSection.jsx';
 import HomeSection from './sections/HomeSection.jsx';
@@ -94,11 +95,46 @@ function HistoryMenu({ draft, notify }) {
   );
 }
 
+/** Shows the sign-in form until there is a valid session, then the dashboard. */
 export default function AdminPage() {
+  const [auth, setAuth] = useState({ status: 'checking', email: null, notice: null });
+
+  useEffect(() => {
+    document.title = `Dashboard | ${site.name}`;
+    setUnauthorizedHandler(() =>
+      setAuth((a) => (a.status === 'signed-in' ? { status: 'signed-out', email: null, notice: 'Your session ended — please sign in again.' } : a)),
+    );
+    api.session().then(
+      (s) => setAuth({ status: 'signed-in', email: s.email, notice: null }),
+      (error) => setAuth({ status: 'signed-out', email: null, notice: error.status === 401 ? null : error.message }),
+    );
+  }, []);
+
+  if (auth.status === 'checking') {
+    return (
+      <div className="adm adm-center">
+        <p className="adm-loading">Loading…</p>
+      </div>
+    );
+  }
+  if (auth.status === 'signed-out') {
+    return <LoginForm notice={auth.notice} onSignedIn={(email) => setAuth({ status: 'signed-in', email, notice: null })} />;
+  }
+  return (
+    <Dashboard
+      email={auth.email}
+      onSignOut={async () => {
+        await api.logout().catch(() => {});
+        setAuth({ status: 'signed-out', email: null, notice: null });
+      }}
+    />
+  );
+}
+
+function Dashboard({ email, onSignOut }) {
   const draft = useDraft();
   const { toasts, notify } = useToasts();
   const [params, setParams] = useSearchParams();
-  const [email, setEmail] = useState(null);
   const [publishing, setPublishing] = useState(false);
   const [lastBuild, setLastBuild] = useState(null);
   const tab = TABS.find((t) => t.id === params.get('tab')) ?? TABS[0];
@@ -117,14 +153,6 @@ export default function AdminPage() {
         }),
     });
   }, [queue, photos, update]);
-
-  useEffect(() => {
-    document.title = `Dashboard | ${site.name}`;
-    api.session().then(
-      (s) => setEmail(s.email),
-      () => {},
-    );
-  }, []);
 
   const publish = async () => {
     if (queue.busy && !window.confirm('Some photos are still uploading. Publish anyway? They can be added in the next publish.')) return;
@@ -231,8 +259,10 @@ export default function AdminPage() {
         </main>
 
         <footer className="adm-foot">
-          {email && <span>Signed in as {email}</span>}
-          <a href="/cdn-cgi/access/logout">Sign out</a>
+          <span>Signed in as {email}</span>
+          <button type="button" onClick={onSignOut}>
+            Sign out
+          </button>
         </footer>
 
         <div className="adm-toasts" aria-live="polite">

@@ -30,12 +30,12 @@
     { "binding": "PRIVATE", "bucket_name": "shreeji-private" }
   ],
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "cold-mode-4a7d.cloudflareaccess.com",
-    // The Application Audience (AUD) tag of the Access application for /admin.
-    "ACCESS_AUD": "",
+    // Who can sign in to the dashboard (comma-separated).
     "ADMIN_EMAILS": "cbhavsar36@gmail.com"
   },
-  // Secret (not in this file): DEPLOY_HOOK_URL — set with `npx wrangler secret put DEPLOY_HOOK_URL`.
+  // Secrets (not in this file):
+  //   ADMIN_PASSWORD_HASH, SESSION_SECRET — set both with `npm run admin:password`
+  //   DEPLOY_HOOK_URL — `npx wrangler secret put DEPLOY_HOOK_URL`
   "observability": {
     "enabled": true
   }

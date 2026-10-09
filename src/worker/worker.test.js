@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { pbkdf2Sync } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyContent } from '../cms/schema.js';
 import worker from './index.js';
@@ -83,13 +84,55 @@ beforeEach(() => {
 });
 
 describe('dashboard API', () => {
-  it('refuses requests without a configured, valid Access login', async () => {
+  it('refuses requests when no login is set up', async () => {
     delete env.ADMIN_DEV_BYPASS;
-    const res = await call('/api/admin/content');
-    expect(res.status).toBe(401);
-    env.ACCESS_TEAM_DOMAIN = 'team.cloudflareaccess.com';
-    env.ACCESS_AUD = 'aud';
     expect((await call('/api/admin/content')).status).toBe(401);
+    expect((await call('/api/admin/login', { method: 'POST', body: { email: 'a@b.c', password: 'x' } })).status).toBe(503);
+  });
+
+  describe('email + password login', () => {
+    const PASSWORD = 'correct horse battery';
+    beforeEach(() => {
+      delete env.ADMIN_DEV_BYPASS;
+      const salt = Buffer.from('0123456789abcdef');
+      env.ADMIN_EMAILS = 'owner@example.com';
+      env.SESSION_SECRET = 'test-session-secret';
+      env.ADMIN_PASSWORD_HASH = `pbkdf2$1000$${salt.toString('base64')}$${pbkdf2Sync(PASSWORD, salt, 1000, 32, 'sha256').toString('base64')}`;
+    });
+    const login = (email, password, ip = '1.2.3.4') =>
+      call('/api/admin/login', { method: 'POST', body: { email, password }, headers: { 'CF-Connecting-IP': ip } });
+
+    it('rejects a wrong password or an unknown email', async () => {
+      expect((await login('owner@example.com', 'wrong password')).status).toBe(401);
+      expect((await login('someone@example.com', PASSWORD)).status).toBe(401);
+    });
+
+    it('signs in with a session cookie that unlocks the API', async () => {
+      const res = await login(' Owner@Example.com ', PASSWORD);
+      expect(res.status).toBe(200);
+      const cookie = res.headers.get('set-cookie');
+      expect(cookie).toMatch(/HttpOnly; Secure; SameSite=Strict/);
+      const session = await call('/api/admin/session', { headers: { Cookie: cookie.split(';')[0] } });
+      expect(await session.json()).toEqual({ email: 'owner@example.com' });
+    });
+
+    it('rejects a tampered session cookie', async () => {
+      const cookie = (await login('owner@example.com', PASSWORD)).headers.get('set-cookie').split(';')[0];
+      const [name, value] = cookie.split('=');
+      const forged = `${name}=${btoa(JSON.stringify({ email: 'owner@example.com', exp: Date.now() + 1e9 }))}.${value.split('.')[1]}`;
+      expect((await call('/api/admin/session', { headers: { Cookie: forged } })).status).toBe(401);
+    });
+
+    it('locks out an address after repeated wrong passwords', async () => {
+      for (let i = 0; i < 5; i++) await login('owner@example.com', 'nope', '9.9.9.9');
+      expect((await login('owner@example.com', PASSWORD, '9.9.9.9')).status).toBe(429);
+      expect((await login('owner@example.com', PASSWORD, '8.8.8.8')).status).toBe(200);
+    });
+
+    it('signs out by clearing the cookie', async () => {
+      const res = await call('/api/admin/logout', { method: 'POST' });
+      expect(res.headers.get('set-cookie')).toMatch(/Max-Age=0/);
+    });
   });
 
   it('refuses cross-site writes', async () => {

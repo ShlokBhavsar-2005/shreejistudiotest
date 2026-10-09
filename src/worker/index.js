@@ -3,6 +3,8 @@
  * dashboard API. Only /api/* reaches this code (see run_worker_first in
  * wrangler.jsonc); every page and asset is served straight from the CDN.
  *
+ *   POST   /api/admin/login                    sign in (email + password) → session cookie
+ *   POST   /api/admin/logout                   sign out
  *   GET    /api/admin/session                  who is signed in
  *   GET    /api/admin/content                  the draft (+ publish status)
  *   PUT    /api/admin/content                  save the draft (If-Match: <etag>)
@@ -18,7 +20,7 @@
  * content/published.json; PRIVATE holds the draft, publish history and originals.
  */
 import { ContentError, emptyContent, PHOTO_FILE_PATTERN, PHOTO_ID_PATTERN, usedPhotoIds, validateContent } from '../cms/schema.js';
-import { requireAdmin } from './access.js';
+import { clearSessionCookie, login, requireAdmin } from './auth.js';
 
 const DRAFT_KEY = 'content/draft.json';
 const PUBLISHED_KEY = 'content/published.json';
@@ -201,6 +203,14 @@ async function handleAdmin(request, env, path) {
   if (request.method !== 'GET' && request.headers.get('Origin') !== new URL(request.url).origin) {
     throw new HttpError(403, 'Cross-site request refused');
   }
+  const { method } = request;
+  if (path === 'login' && method === 'POST') {
+    const result = await login(request, env);
+    if (!result.ok) return json({ error: result.error }, result.status);
+    return json({ ok: true }, 200, { 'set-cookie': result.cookie });
+  }
+  if (path === 'logout' && method === 'POST') return json({ ok: true }, 200, { 'set-cookie': clearSessionCookie() });
+
   let admin;
   try {
     admin = await requireAdmin(request, env);
@@ -208,7 +218,6 @@ async function handleAdmin(request, env, path) {
     throw new HttpError(401, error.message);
   }
 
-  const { method } = request;
   let match;
   if (path === 'session' && method === 'GET') return json({ email: admin.email });
   if (path === 'content' && method === 'GET') return getContent(env);

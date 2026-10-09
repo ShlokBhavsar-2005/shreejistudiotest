@@ -832,3 +832,30 @@ textarea.adm-input {
     grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   }
 }
+
+/* ── Sign in ── */
+.adm-login {
+  display: grid;
+  gap: 16px;
+  width: min(380px, 100%);
+  text-align: left;
+}
+.adm-login h1 {
+  margin: 0 0 4px;
+}
+.adm-login-brand {
+  margin: 0 !important;
+  font-size: 0.65rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--text-3) !important;
+}
+.adm-login-error {
+  margin: 0 !important;
+  font-size: 0.8rem;
+  color: var(--adm-danger) !important;
+}
+.adm-foot button {
+  color: var(--text-2);
+  text-decoration: underline;
+}

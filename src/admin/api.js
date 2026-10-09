@@ -1,5 +1,11 @@
 // Thin client for the dashboard API (src/worker/index.js).
 
+let onUnauthorized = () => {};
+/** Called when the session is missing or expired, so the page can show the sign-in form. */
+export const setUnauthorizedHandler = (handler) => {
+  onUnauthorized = handler;
+};
+
 export class ApiError extends Error {
   constructor(status, message) {
     super(message);
@@ -21,16 +27,15 @@ async function request(path, { method = 'GET', body, headers = {}, signal } = {}
     if (error.name === 'AbortError') throw error;
     throw new ApiError(0, 'Network error — check the connection and try again.');
   }
-  // Access answers an expired login with a redirect to its sign-in page.
-  if (response.redirected || response.type === 'opaqueredirect') {
-    throw new ApiError(401, 'Your login has expired. Reload the page to sign in again.');
-  }
   const data = await response.json().catch(() => null);
+  if (response.status === 401 && path !== 'login') onUnauthorized();
   if (!response.ok) throw new ApiError(response.status, data?.error ?? `Request failed (${response.status})`);
   return data;
 }
 
 export const api = {
+  login: (email, password) => request('login', { method: 'POST', body: { email, password } }),
+  logout: () => request('logout', { method: 'POST' }),
   session: () => request('session'),
   loadContent: () => request('content'),
   saveContent: (content, etag) => request('content', { method: 'PUT', body: content, headers: { 'If-Match': etag } }),

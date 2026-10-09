@@ -31,7 +31,7 @@ Requires Node 20.19+.
 ## Photo dashboard
 
 Photos are managed at **https://chiragbhavsar.photography/admin** — no code
-changes needed. Sign in with an allowed email (a one-time code is emailed).
+changes needed. Sign in with the admin email and password.
 
 - **Photos** — drop in full-resolution JPEG/PNG/WebP files. Each is optimized
   in the browser (AVIF + WebP at 480–2400px, JPEG fallback, blurred preview,
@@ -48,7 +48,9 @@ rebuilds in about 2 minutes). **History** restores an earlier publish. Any
 slot left empty keeps the default photo from `src/content`.
 
 **How it works.** The dashboard (`src/admin`) talks to a Cloudflare Worker
-(`src/worker`) behind Cloudflare Access. Optimized photos and
+(`src/worker`). Sign-in is email + password: only a salted PBKDF2 hash of the
+password is stored (a Worker secret), sessions are signed HttpOnly cookies
+valid for 14 days, and 5 wrong passwords lock that address out for 15 minutes. Optimized photos and
 `content/published.json` live in the public R2 bucket `shreeji-photos`
 (served at `photos.chiragbhavsar.photography`); the draft, publish history
 and full-size originals live in the private bucket `shreeji-private`.
@@ -57,10 +59,9 @@ Publishing calls a Workers Builds deploy hook; the build downloads
 stay static and fast. The content format is defined in `src/cms/schema.js`.
 
 **Setup (one time):**
-1. Zero Trust → Access → Applications: a self-hosted app for
-   `chiragbhavsar.photography/admin` and `chiragbhavsar.photography/api/admin`,
-   allowing the admin emails. Put its *Application Audience (AUD) tag* in
-   `ACCESS_AUD` and the emails in `ADMIN_EMAILS` (`wrangler.jsonc`).
+1. `npm run admin:password` — choose the dashboard password (asked twice,
+   hidden). Run it again any time to change it; that also signs out every device.
+   Allowed emails are `ADMIN_EMAILS` in `wrangler.jsonc`.
 2. Workers → Settings → Builds → Deploy Hooks: create one for `master`, then
    `npx wrangler secret put DEPLOY_HOOK_URL` and paste it.
 
@@ -129,7 +130,7 @@ src/
   main.jsx                 bootstrap, fonts, stale-deploy recovery
   admin/                   the photo dashboard (/admin) and its in-browser image encoder
   cms/                     content format, validation, merging published content over defaults
-  worker/                  Cloudflare Worker: dashboard API, Access login check
+  worker/                  Cloudflare Worker: dashboard API, email + password sign-in
   app/                     router (lazy routes), persistent layout, error boundary
   config/ content/         site settings and page content (plain data)
   layout/                  header + mobile menu, footer, cursor glow, scroll progress
