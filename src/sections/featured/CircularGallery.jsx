@@ -8,7 +8,7 @@ const LABEL_FONT = '500 52px "Montserrat Variable"';
  * React wrapper around the WebGL gallery engine. `items` must be stable
  * (memoised or module-level) — a new array rebuilds the scene.
  */
-export default function CircularGallery({ items, label, animateIn, paused = false, onSelect, onError }) {
+export default function CircularGallery({ items, label, paused = false, onSelect, onError }) {
   const containerRef = useRef(null);
   const engineRef = useRef(null);
   const pausedRef = useRef(paused);
@@ -29,7 +29,6 @@ export default function CircularGallery({ items, label, animateIn, paused = fals
       try {
         engine = new GalleryEngine(containerRef.current, {
           items,
-          animateIn,
           autoScroll: !prefersReducedMotion(),
           onSelect: (index, card) => handleSelect(index, card),
           onError: (error) => handleError(error),
@@ -46,7 +45,7 @@ export default function CircularGallery({ items, label, animateIn, paused = fals
       engine?.destroy();
       engineRef.current = null;
     };
-  }, [items, animateIn]);
+  }, [items]);
 
   // Layout effect: hold/release in the same frame as the viewer opens/closes.
   useLayoutEffect(() => {

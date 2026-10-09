@@ -155,7 +155,9 @@ async function triggerRebuild(env) {
   const url = String(env.DEPLOY_HOOK_URL ?? '')
     .trim()
     .replace(/^["']|["']$/g, '');
-  if (!url) return { triggered: false, message: 'Rebuild hook is not configured' };
+  if (!/^https:\/\/\S+$/.test(url)) {
+    return { triggered: false, message: 'The rebuild link is not set up correctly. On the computer, copy the deploy hook URL and run: npm run admin:deploy-hook' };
+  }
   try {
     const response = await fetch(url, {
       method: 'POST',

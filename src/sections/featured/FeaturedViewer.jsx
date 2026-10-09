@@ -6,20 +6,25 @@ import { useFocusTrap, useScrollLock } from '../../hooks/index.js';
 import { prefersReducedMotion } from '../../lib/dom.js';
 
 const OPEN = { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-const CLOSE = { duration: 420, easing: 'cubic-bezier(0.55, 0, 0.3, 1)' };
+const CLOSE = { duration: 520, easing: 'cubic-bezier(0.55, 0, 0.3, 1)' };
 
-/** Transform that places the centred card exactly over `from` (centre, size, tilt). */
+/**
+ * Transform that places the centred card exactly over `from` (centre, size, tilt).
+ * Measured from the card's resting layout box, so any animation running on it doesn't skew the result.
+ */
 function transformFrom(card, from) {
-  const box = card.getBoundingClientRect();
-  const dx = from.x - (box.left + box.width / 2);
-  const dy = from.y - (box.top + box.height / 2);
-  return `translate(${dx}px, ${dy}px) rotate(${from.rotation}deg) scale(${from.width / box.width}, ${from.height / box.height})`;
+  const width = card.offsetWidth;
+  const height = card.offsetHeight;
+  const dx = from.x - (card.offsetLeft + width / 2);
+  const dy = from.y - (card.offsetTop + height / 2);
+  return `translate(${dx}px, ${dy}px) rotate(${from.rotation}deg) scale(${from.width / width}, ${from.height / height})`;
 }
 
 /**
  * The tapped gallery card, lifted out of the strip: it rises from its exact
- * place (size, position and tilt) to the centre over a blurred page, and
- * flies back on close. Same shape and crop as the gallery card, bigger.
+ * place (size, position and tilt) to the centre over a blurred page. On close
+ * it settles into the strip's centre slot while the strip glides that card
+ * into place underneath, then the strip eases back into motion. Same shape and crop as the gallery card, bigger.
  * Only transform and opacity animate, so it stays smooth.
  *
  * @param card  from the gallery engine: getRect() and setHidden(); absent for the no-WebGL row
@@ -53,10 +58,20 @@ export default function FeaturedViewer({ photo, src, card, onClose }) {
     setClosing(true);
     const el = cardRef.current;
     const reduce = prefersReducedMotion();
-    backdropRef.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE.duration, easing: 'ease-in', fill: 'forwards' });
+    // Closed mid-opening: continue from where the card is now instead of jumping.
+    const current = getComputedStyle(el).transform;
+    el.getAnimations().forEach((animation) => animation.cancel());
+    const start = current && current !== 'none' ? current : 'none';
+    backdropRef.current.getAnimations().forEach((animation) => animation.cancel());
+    backdropRef.current.animate([{ opacity: getComputedStyle(backdropRef.current).opacity }, { opacity: 0 }], {
+      duration: CLOSE.duration,
+      easing: 'ease-in',
+      fill: 'forwards',
+    });
     const flight =
       card && !reduce
-        ? el.animate([{ transform: 'none' }, { transform: transformFrom(el, card.getRect()) }], { ...CLOSE, fill: 'forwards' })
+        ? // Back into the centre slot; the strip glides the same card in underneath it.
+          el.animate([{ transform: start }, { transform: transformFrom(el, card.returnToCentre()) }], { ...CLOSE, fill: 'forwards' })
         : el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' });
     let done = false;
     const finish = () => {

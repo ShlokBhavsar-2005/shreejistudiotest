@@ -63,6 +63,11 @@ const TEXT_FRAGMENT = /* glsl */ `
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
+const SCROLL_EASE = 0.05;
+// Auto-scroll eases up from standstill (first appearance, and after a photo closes).
+const RAMP_MS = 2500;
+const easeInOut = (t) => t * t * (3 - 2 * t);
+
 function createTextTexture(gl, text, { font, color, letterSpacing }) {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -253,11 +258,12 @@ export class GalleryEngine {
    *   `card` gives its live screen position (getRect) and can hide it (setHidden)
    * @param {(error: Error) => void} [options.onError]   WebGL unavailable or context lost
    */
-  constructor(container, { items, onSelect, onError, bend = -1, borderRadius = 0.05, autoScroll = true, animateIn = true }) {
+  constructor(container, { items, onSelect, onError, bend = -1, borderRadius = 0.05, autoScroll = true }) {
     this.container = container;
     this.onSelect = onSelect;
     this.onError = onError;
-    this.scroll = { ease: 0.05, current: 0, target: 0 };
+    this.scroll = { ease: SCROLL_EASE, current: 0, target: 0 };
+    this.rampStart = performance.now();
     this.autoScroll = autoScroll;
     this.isVisible = true;
     this.isPageVisible = !document.hidden;
@@ -266,7 +272,9 @@ export class GalleryEngine {
     this.lastTime = 0;
     this.raf = 0;
 
-    this.renderer = new Renderer({ alpha: true, antialias: true, dpr: Math.min(window.devicePixelRatio || 1, 2) });
+    // Card edges are anti-aliased in the shader, so MSAA isn't needed; 1.5x
+    // resolution looks the same as 2x here and fills far fewer pixels per frame.
+    this.renderer = new Renderer({ alpha: true, antialias: false, dpr: Math.min(window.devicePixelRatio || 1, 1.5) });
     this.gl = this.renderer.gl;
     if (!this.gl) throw new Error('WebGL is not available');
     this.gl.clearColor(0, 0, 0, 0);
@@ -301,10 +309,10 @@ export class GalleryEngine {
     this.itemCount = items.length;
 
     this.resize();
-    // Start a little into the strip; slide forward on first appearance.
+    // Start a little into the strip, still; auto-scroll then eases up to speed.
     const start = this.medias[0].width * 1.5;
     this.scroll.current = start;
-    this.scroll.target = animateIn ? start + this.medias[0].width * 1.5 : start;
+    this.scroll.target = start;
 
     this.bindEvents();
     this.start();
@@ -384,9 +392,25 @@ export class GalleryEngine {
    * while open. The strip stops at once (the page releases it on close).
    */
   cardHandle(media) {
+    // Freeze exactly here, so the card's place doesn't drift while it is open.
     this.held = true;
+    this.scroll.target = this.scroll.current;
     return {
       getRect: () => media.screenRect(this.container.getBoundingClientRect()),
+      /** Glides the strip until this card is in the centre slot; returns that slot's screen rect. */
+      returnToCentre: () => {
+        this.scroll.target = this.scroll.current + media.plane.position.x;
+        this.scroll.ease = 0.14;
+        this.start();
+        const bounds = this.container.getBoundingClientRect();
+        return {
+          x: bounds.left + bounds.width / 2,
+          y: bounds.top + bounds.height / 2,
+          width: (media.plane.scale.x / this.viewport.width) * bounds.width,
+          height: (media.plane.scale.y / this.viewport.height) * bounds.height,
+          rotation: 0,
+        };
+      },
       setHidden: (hidden) => {
         media.program.uniforms.uAlpha.value = hidden ? 0 : 1;
         this.render();
@@ -451,8 +475,9 @@ export class GalleryEngine {
   /** Holds the strip still (e.g. while a photo is open); it eases back into motion when released. */
   setHeld(held) {
     if (this.held && !held) {
-      this.pauseUntil = performance.now() + 350;
       this.held = false;
+      this.scroll.ease = SCROLL_EASE;
+      this.rampStart = performance.now();
       this.syncRunning();
       return;
     }
@@ -481,7 +506,8 @@ export class GalleryEngine {
     this.lastTime = time;
 
     if (this.autoScroll && !this.pointer && !this.held && time > this.pauseUntil) {
-      this.scroll.target += this.itemWidth * 0.006 * frames;
+      const ramp = easeInOut(Math.min(1, (time - this.rampStart) / RAMP_MS));
+      this.scroll.target += this.itemWidth * 0.006 * frames * ramp;
     }
     this.scroll.current = lerp(this.scroll.current, this.scroll.target, 1 - Math.pow(1 - this.scroll.ease, frames));
     this.render();

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router';
 import { prefetchPage } from '../../app/routes.js';
 import { ArrowRightIcon } from '../../components/Icons.jsx';
@@ -18,9 +18,6 @@ const CircularGallery = lazy(() => import('./CircularGallery.jsx'));
 // Just the photos — no captions under them.
 const galleryItems = featured.map((item) => ({ url: photoUrl(item.photo, 960) }));
 const GALLERY_LABEL = 'Featured work. Use the arrow keys to browse and Enter to view a photo.';
-
-// Slide the strip in on its first appearance only, not on every return to the homepage.
-let hasAnimatedIn = false;
 
 /** Static fallback when WebGL is unavailable: a swipeable row of photos. */
 function GalleryFallback({ onSelect }) {
@@ -42,10 +39,6 @@ export default function FeaturedSection() {
   // The card lifted out of the gallery: { index, card } (the gallery holds still meanwhile).
   const [viewing, setViewing] = useState(null);
   const [useWebGL, setUseWebGL] = useState(isWebGLAvailable);
-  const [animateIn] = useState(() => !hasAnimatedIn);
-  useEffect(() => {
-    hasAnimatedIn = true;
-  }, []);
 
   // Mount the gallery once the intro has finished: setting up WebGL mid-intro would
   // compete with the logo animation (and the gallery sits below the hero anyway).
@@ -60,7 +53,6 @@ export default function FeaturedSection() {
               <CircularGallery
                 items={galleryItems}
                 label={GALLERY_LABEL}
-                animateIn={animateIn}
                 paused={viewing !== null}
                 onSelect={(index, card) => setViewing({ index, card })}
                 onError={() => setUseWebGL(false)}

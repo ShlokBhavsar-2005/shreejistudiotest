@@ -105,7 +105,15 @@ ol[role='list'] {
 
 #main:focus { outline: none; }
 
-/* ── Scroll lock (menus, lightbox, intro) ── */
+/* ── Scroll lock (menus, lightbox, intro) ──
+   While locked, the hidden scrollbar's width is padded back (--scrollbar-gap,
+   set by lib/scrollLock.js) so the page width — and the WebGL gallery — don't change. */
+html.scroll-locked body {
+  padding-right: var(--scrollbar-gap, 0px);
+}
+html.scroll-locked :is(.site-header, .scroll-progress) {
+  right: var(--scrollbar-gap, 0px);
+}
 html.scroll-locked,
 html[data-intro='pending'],
 html[data-intro='playing'] {

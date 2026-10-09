@@ -15,12 +15,12 @@
   border-bottom: 1px solid transparent;
 }
 
+/* Near-opaque instead of a backdrop blur: blurring the moving WebGL gallery
+   behind the header every frame was a major cost while scrolling. */
 .site-header.is-scrolled {
   padding-block: 18px;
-  background: rgba(0, 0, 0, 0.92);
+  background: rgba(0, 0, 0, 0.94);
   border-bottom-color: rgba(255, 255, 255, 0.05);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
 }
 
 .site-header.is-menu-open {
