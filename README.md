@@ -186,10 +186,11 @@ transitions and the Web Animations API.
   animation and gallery auto-scroll.
 
 ### The intro
-Plays on every full load of the homepage, including reloads, starting the page
-from the top — but not when navigating back to the homepage within the site.
-Skipped for `#section` deep links and reduced-motion users; any key, click,
-scroll or touch skips it. It never blocks
+Plays on every full load of the homepage — and on every reload of it, even if a
+menu link left a `#section` in the address (which is then cleared) — starting
+the page from the top. Not replayed when navigating back to the homepage within
+the site. Skipped for `#section` links opened fresh (e.g. a shared
+`/#contact`) and for reduced-motion users; any key, click, scroll or touch skips it. It never blocks
 the page: if it can't run, the page is revealed automatically.
 
 ---

@@ -15,11 +15,16 @@
     <script>
       // Decide before first paint whether the homepage intro plays, so the page
       // underneath never flashes. Plays on every full load of the homepage
-      // (including reloads); skipped for #section deep links and reduced-motion users.
+      // (including reloads); skipped for reduced-motion users and for #section links
+      // opened fresh (e.g. shared /#contact). A *reload* of the homepage always
+      // replays it from the top, even if a menu link left a #section in the address.
       (function () {
         try {
           var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if (location.pathname === '/' && !location.hash && !reduce) {
+          var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+          var reload = !!nav && nav.type === 'reload';
+          if (location.pathname === '/' && (!location.hash || reload) && !reduce) {
+            if (location.hash) history.replaceState(history.state, '', '/' + location.search);
             document.documentElement.setAttribute('data-intro', 'pending');
           }
         } catch (e) {}
