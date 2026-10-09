@@ -31,7 +31,7 @@ function memoryBucket() {
       const current = objects.get(key);
       if (options.onlyIf?.etagMatches && current?.etag !== options.onlyIf.etagMatches) return null;
       const body = typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value);
-      const entry = { body, etag: `v${++version}`, httpMetadata: options.httpMetadata, customMetadata: options.customMetadata };
+      const entry = { body, etag: `v${++version}`, uploaded: new Date(), httpMetadata: options.httpMetadata, customMetadata: options.customMetadata };
       objects.set(key, entry);
       return wrap(key, entry);
     },
@@ -39,7 +39,7 @@ function memoryBucket() {
       [].concat(keys).forEach((k) => objects.delete(k));
     },
     async list({ prefix }) {
-      const matched = [...objects.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, e]) => ({ key, customMetadata: e.customMetadata }));
+      const matched = [...objects.entries()].filter(([k]) => k.startsWith(prefix)).map(([key, e]) => ({ key, uploaded: e.uploaded, customMetadata: e.customMetadata }));
       return { objects: matched, truncated: false };
     },
   };
@@ -189,13 +189,50 @@ describe('dashboard API', () => {
     fetchMock.mockRestore();
   });
 
-  it('will not delete a photo that the layout or the live site uses', async () => {
+  it('cleans up deleted photos on a later publish, never ones the live site or a fresh upload uses', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
+    const DAY = 864e5;
+    const upload = async (id, ageMs) => {
+      await call(`/api/admin/photos/${id}/files/fallback.jpg`, { method: 'PUT', body: new Uint8Array([1]) });
+      env.PHOTOS.objects.get(`p/${id}/fallback.jpg`).uploaded = new Date(Date.now() - ageMs);
+    };
+    await upload('first-dance-abc123', DAY); // in the library
+    await upload('old-removed-111111', DAY); // deleted from the library long ago
+    await upload('in-progress-222222', 0); // still uploading: not in any content yet
+
+    const publishLibrary = async (content) => {
+      const current = await (await call('/api/admin/content')).json();
+      const { etag } = await (await call('/api/admin/content', { method: 'PUT', body: content, headers: { 'If-Match': current.etag } })).json();
+      return call('/api/admin/publish', { method: 'POST', body: { etag } });
+    };
+
+    // First publish: "old-removed" was never published and is not in the draft → cleaned up.
+    expect((await publishLibrary(contentWithPhoto())).status).toBe(200);
+    expect(env.PHOTOS.objects.has('p/old-removed-111111/fallback.jpg')).toBe(false);
+    expect(env.PHOTOS.objects.has('p/first-dance-abc123/fallback.jpg')).toBe(true);
+    expect(env.PHOTOS.objects.has('p/in-progress-222222/fallback.jpg')).toBe(true);
+
+    // Deleting a published photo keeps its files while the live site may still show it…
+    await publishLibrary(emptyContent());
+    expect(env.PHOTOS.objects.has('p/first-dance-abc123/fallback.jpg')).toBe(true);
+    // …and removes them on the next publish.
+    await publishLibrary(emptyContent());
+    expect(env.PHOTOS.objects.has('p/first-dance-abc123/fallback.jpg')).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('restores an earlier version without photos whose files are gone', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}'));
     const content = contentWithPhoto();
     content.home.hero = { photo: 'first-dance-abc123', focus: [50, 50] };
-    await call('/api/admin/content', { method: 'PUT', body: content, headers: { 'If-Match': 'none' } });
-    await call('/api/admin/photos/first-dance-abc123/files/960.webp', { method: 'PUT', body: new Uint8Array([1]) });
-    expect((await call('/api/admin/photos/first-dance-abc123', { method: 'DELETE' })).status).toBe(409);
-    expect(env.PHOTOS.objects.has('p/first-dance-abc123/960.webp')).toBe(true);
+    const { etag } = await (await call('/api/admin/content', { method: 'PUT', body: content, headers: { 'If-Match': 'none' } })).json();
+    await call('/api/admin/publish', { method: 'POST', body: { etag } });
+    const [version] = (await (await call('/api/admin/history')).json()).items;
+    const current = await (await call('/api/admin/content')).json();
+    const restored = await (await call('/api/admin/history/restore', { method: 'POST', body: { key: version.key, etag: current.etag } })).json();
+    expect(restored.content.photos).toEqual({});
+    expect(restored.content.home.hero).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it('serves pages from static assets', async () => {

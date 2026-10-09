@@ -44,5 +44,4 @@ export const api = {
   restore: (key, etag) => request('history/restore', { method: 'POST', body: { key, etag } }),
   uploadFile: (id, name, blob, signal) => request(`photos/${id}/files/${name}`, { method: 'PUT', body: blob, signal }),
   uploadOriginal: (id, blob, signal) => request(`photos/${id}/original`, { method: 'PUT', body: blob, signal }),
-  deletePhoto: (id) => request(`photos/${id}`, { method: 'DELETE' }),
 };

@@ -10,7 +10,7 @@ export const site = {
   photographer: 'Chirag Bhavsar',
   tagline: 'Capturing Moments. Creating Timeless Stories.',
   description:
-    'Shreeji Studio — wedding, product, interior, corporate and event photography by Chirag Bhavsar. Over 25 years of crafting timeless images in Ahmedabad, Gujarat.',
+    'Shreeji Studio — wedding, interior, product and event photography by Chirag Bhavsar. Over 25 years of crafting timeless images in Ahmedabad, Gujarat.',
 
   // Production origin, no trailing slash. Used for canonical URLs, Open Graph
   // tags and the sitemap.

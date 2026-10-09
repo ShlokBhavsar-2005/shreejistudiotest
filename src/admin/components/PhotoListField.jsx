@@ -2,6 +2,8 @@ import { useState } from 'react';
 import Photo from '../../components/Photo/Photo.jsx';
 import { cx, libraryPhoto, useAdmin } from '../AdminContext.js';
 import PhotoPicker from './PhotoPicker.jsx';
+import UploadButton from './UploadButton.jsx';
+import { PendingTiles } from './UploadProgress.jsx';
 
 const move = (list, from, to) => {
   const next = [...list];
@@ -16,8 +18,21 @@ const move = (list, from, to) => {
  *
  * @param {{ id: string, key?: string }[]} items  photo ids, with optional extra UI per item
  * @param renderExtra  optional per-item controls (e.g. the category of a gallery photo)
+ * @param album         album the picker opens on
+ * @param uploadTarget  when set, an "Upload photos" button uploads straight into this list
  */
-export default function PhotoListField({ label, hint, items, onChange, onAdd, fallbackPhotos = [], renderExtra, addLabel = 'Add photos' }) {
+export default function PhotoListField({
+  label,
+  hint,
+  album,
+  uploadTarget,
+  items,
+  onChange,
+  onAdd,
+  fallbackPhotos = [],
+  renderExtra,
+  addLabel = 'Add photos',
+}) {
   const { draft } = useAdmin();
   const [picking, setPicking] = useState(false);
   const [dragFrom, setDragFrom] = useState(null);
@@ -51,7 +66,7 @@ export default function PhotoListField({ label, hint, items, onChange, onAdd, fa
         </div>
       )}
 
-      {items.length > 0 && (
+      {(items.length > 0 || uploadTarget) && (
         <ol className="adm-thumbs" role="list">
           {items.map((item, i) => {
             const photo = libraryPhoto(draft.content, item.id);
@@ -103,13 +118,25 @@ export default function PhotoListField({ label, hint, items, onChange, onAdd, fa
               </li>
             );
           })}
+          {uploadTarget && <PendingTiles album={album} className="adm-thumb-media" />}
         </ol>
       )}
 
-      <button type="button" className="adm-btn" onClick={() => setPicking(true)}>
-        {addLabel}
-      </button>
-      <PhotoPicker open={picking} multiple title={`${addLabel}: ${label}`} exclude={items.map((i) => i.id)} onClose={() => setPicking(false)} onPick={onAdd} />
+      <div className="adm-slot-actions">
+        {uploadTarget && <UploadButton album={album} target={uploadTarget} className="adm-btn adm-btn--primary" label="Upload photos" />}
+        <button type="button" className="adm-btn" onClick={() => setPicking(true)}>
+          {uploadTarget ? 'Add from library' : addLabel}
+        </button>
+      </div>
+      <PhotoPicker
+        open={picking}
+        multiple
+        album={album}
+        title={`${addLabel}: ${label}`}
+        exclude={items.map((i) => i.id)}
+        onClose={() => setPicking(false)}
+        onPick={onAdd}
+      />
     </div>
   );
 }

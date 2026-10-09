@@ -10,7 +10,6 @@
  *   PUT    /api/admin/content                  save the draft (If-Match: <etag>)
  *   PUT    /api/admin/photos/:id/files/:name   upload one optimized file of a photo
  *   PUT    /api/admin/photos/:id/original      upload the full-size master (private)
- *   DELETE /api/admin/photos/:id               delete an unused photo's files
  *   POST   /api/admin/publish                  publish the draft and rebuild the site
  *   GET    /api/admin/history                  recent publishes
  *   POST   /api/admin/history/restore          load an earlier publish into the draft
@@ -18,8 +17,13 @@
  *
  * Storage: PHOTOS (public bucket, photos.<domain>) holds p/<id>/* and
  * content/published.json; PRIVATE holds the draft, publish history and originals.
+ *
+ * Deleting a photo in the dashboard only removes it from the draft. Its files
+ * are removed by a later publish, once neither the new nor the previously
+ * published content uses it — so the live site (which keeps showing the old
+ * version until its rebuild finishes) never loses an image it still shows.
  */
-import { ContentError, emptyContent, PHOTO_FILE_PATTERN, PHOTO_ID_PATTERN, usedPhotoIds, validateContent } from '../cms/schema.js';
+import { ContentError, emptyContent, PHOTO_FILE_PATTERN, PHOTO_ID_PATTERN, removePhoto, validateContent } from '../cms/schema.js';
 import { clearSessionCookie, login, requireAdmin } from './auth.js';
 
 const DRAFT_KEY = 'content/draft.json';
@@ -30,6 +34,8 @@ const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_ORIGINAL_BYTES = 60 * 1024 * 1024;
 const MAX_CONTENT_BYTES = 4 * 1024 * 1024;
 const IMMUTABLE = 'public, max-age=31536000, immutable';
+// Files newer than this are never cleaned up: they may belong to an upload still in progress.
+const CLEANUP_GRACE_MS = 6 * 60 * 60 * 1000;
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -110,23 +116,33 @@ async function uploadOriginal(request, env, id) {
   return json({ ok: true });
 }
 
-async function deletePhoto(env, id) {
-  if (!PHOTO_ID_PATTERN.test(id)) throw new HttpError(400, 'Invalid photo id');
-  const [draft, published] = await Promise.all([readJson(env.PRIVATE, DRAFT_KEY), readJson(env.PHOTOS, PUBLISHED_KEY)]);
-  // The live site may still show it until the next publish, so keep the files until then.
-  if (published && usedPhotoIds(published.data).has(id)) {
-    throw new HttpError(409, 'This photo is on the live site. Remove it from the layout and publish first.');
-  }
-  if (draft && usedPhotoIds(draft.data).has(id)) throw new HttpError(409, 'This photo is still used in the layout.');
-
+/**
+ * Deletes the files of photos that are in neither the new nor the previous
+ * published content nor the draft library, and weren't uploaded in the last few hours.
+ */
+async function cleanUpPhotos(env, keep) {
+  const byId = new Map();
   let cursor;
   do {
-    const page = await env.PHOTOS.list({ prefix: `p/${id}/`, cursor });
-    if (page.objects.length) await env.PHOTOS.delete(page.objects.map((o) => o.key));
+    const page = await env.PHOTOS.list({ prefix: 'p/', cursor });
+    page.objects.forEach((object) => {
+      const id = object.key.split('/')[1];
+      const entry = byId.get(id) ?? { keys: [], newest: 0 };
+      entry.keys.push(object.key);
+      entry.newest = Math.max(entry.newest, new Date(object.uploaded).getTime() || Date.now());
+      byId.set(id, entry);
+    });
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
-  await env.PRIVATE.delete(`originals/${id}.jpg`);
-  return json({ ok: true });
+
+  let removed = 0;
+  for (const [id, entry] of byId) {
+    if (keep.has(id) || Date.now() - entry.newest < CLEANUP_GRACE_MS) continue;
+    for (let i = 0; i < entry.keys.length; i += 1000) await env.PHOTOS.delete(entry.keys.slice(i, i + 1000));
+    await env.PRIVATE.delete(`originals/${id}.jpg`);
+    removed++;
+  }
+  return removed;
 }
 
 async function triggerRebuild(env) {
@@ -140,13 +156,14 @@ async function triggerRebuild(env) {
   }
 }
 
-async function publish(request, env, admin) {
+async function publish(request, env, admin, ctx) {
   const { etag } = await request.json().catch(() => ({}));
   const draft = await readJson(env.PRIVATE, DRAFT_KEY);
   if (!draft) throw new HttpError(409, 'Nothing to publish yet');
   if (etag && etag !== draft.etag) throw new HttpError(409, 'The draft changed since you loaded it. Reload and try again.');
 
   const content = validateContent(draft.data);
+  const previous = await readJson(env.PHOTOS, PUBLISHED_KEY);
   const publishedAt = new Date().toISOString();
   const body = JSON.stringify({ ...content, publishedAt });
   await env.PHOTOS.put(PUBLISHED_KEY, body, {
@@ -160,7 +177,12 @@ async function publish(request, env, admin) {
     }),
     env.PRIVATE.put(PUBLISH_META_KEY, JSON.stringify({ publishedAt, draftEtag: draft.etag, by: admin.email })),
   ]);
-  return json({ publishedAt, build: await triggerRebuild(env) });
+  const build = await triggerRebuild(env);
+  const keep = new Set([...Object.keys(content.photos), ...Object.keys(previous?.data?.photos ?? {})]);
+  const cleanup = cleanUpPhotos(env, keep).catch((error) => console.error('Photo cleanup failed', error));
+  if (ctx?.waitUntil) ctx.waitUntil(cleanup);
+  else await cleanup;
+  return json({ publishedAt, build });
 }
 
 async function listHistory(env) {
@@ -178,6 +200,9 @@ async function restoreHistory(request, env) {
   const version = await readJson(env.PRIVATE, key);
   if (!version) throw new HttpError(404, 'That version no longer exists');
   const content = validateContent(version.data);
+  // Photos deleted since then may have been cleaned up; leave them out rather than show broken images.
+  const present = await Promise.all(Object.keys(content.photos).map(async (id) => [id, Boolean(await env.PHOTOS.head(`p/${id}/fallback.jpg`))]));
+  present.filter(([, exists]) => !exists).forEach(([id]) => removePhoto(content, id));
   const options = { httpMetadata: { contentType: 'application/json' } };
   const saved =
     etag && etag !== 'none'
@@ -198,7 +223,7 @@ async function serveMedia(env, key) {
 
 // ── Routing ─────────────────────────────────────────────────────────────────
 
-async function handleAdmin(request, env, path) {
+async function handleAdmin(request, env, ctx, path) {
   // Browsers always send Origin on these methods; refuse writes from other sites.
   if (request.method !== 'GET' && request.headers.get('Origin') !== new URL(request.url).origin) {
     throw new HttpError(403, 'Cross-site request refused');
@@ -222,20 +247,19 @@ async function handleAdmin(request, env, path) {
   if (path === 'session' && method === 'GET') return json({ email: admin.email });
   if (path === 'content' && method === 'GET') return getContent(env);
   if (path === 'content' && method === 'PUT') return saveContent(request, env);
-  if (path === 'publish' && method === 'POST') return publish(request, env, admin);
+  if (path === 'publish' && method === 'POST') return publish(request, env, admin, ctx);
   if (path === 'history' && method === 'GET') return listHistory(env);
   if (path === 'history/restore' && method === 'POST') return restoreHistory(request, env);
   if ((match = path.match(/^photos\/([^/]+)\/files\/([^/]+)$/)) && method === 'PUT') return uploadFile(request, env, match[1], match[2]);
   if ((match = path.match(/^photos\/([^/]+)\/original$/)) && method === 'PUT') return uploadOriginal(request, env, match[1]);
-  if ((match = path.match(/^photos\/([^/]+)$/)) && method === 'DELETE') return deletePhoto(env, match[1]);
   throw new HttpError(404, 'Not found');
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     try {
-      if (url.pathname.startsWith('/api/admin/')) return await handleAdmin(request, env, url.pathname.slice('/api/admin/'.length));
+      if (url.pathname.startsWith('/api/admin/')) return await handleAdmin(request, env, ctx, url.pathname.slice('/api/admin/'.length));
       if (url.pathname.startsWith('/api/media/') && request.method === 'GET') {
         return await serveMedia(env, decodeURIComponent(url.pathname.slice('/api/media/'.length)));
       }

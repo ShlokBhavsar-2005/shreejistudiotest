@@ -1,8 +1,11 @@
 import { useRef } from 'react';
 import { useAdmin } from '../AdminContext.js';
 
-/** Opens the file chooser and sends the chosen photos to the upload queue. */
-export default function UploadButton({ label = 'Upload photos', className = 'adm-btn' }) {
+/**
+ * Opens the file chooser and sends the chosen photos to the upload queue,
+ * into `album` (and, with a target such as { gallery: 'wedding' }, into that gallery).
+ */
+export default function UploadButton({ album, target = null, label = 'Upload photos', className = 'adm-btn' }) {
   const { queue } = useAdmin();
   const inputRef = useRef(null);
   return (
@@ -17,7 +20,7 @@ export default function UploadButton({ label = 'Upload photos', className = 'adm
         multiple
         hidden
         onChange={(e) => {
-          queue.add(e.target.files);
+          queue.add(e.target.files, { album, target });
           e.target.value = '';
         }}
       />

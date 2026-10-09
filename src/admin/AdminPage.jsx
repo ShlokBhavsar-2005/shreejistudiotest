@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 import { site } from '../config/site.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { AdminContext, cx } from './AdminContext.js';
+import { UploadIndicator } from './components/UploadProgress.jsx';
 import LoginForm from './LoginForm.jsx';
 import { createUploadQueue } from './processing/uploadQueue.js';
 import CategoriesSection from './sections/CategoriesSection.jsx';
@@ -145,12 +146,23 @@ function Dashboard({ email, onSignOut }) {
   const photos = draft.content?.photos;
   const { update } = draft;
   useEffect(() => {
+    // Photos uploaded from a category gallery also join that gallery.
+    const place = (c, id, target) => {
+      if (!target?.gallery) return;
+      c.categories[target.gallery] ??= { cover: null, hero: null, photos: [] };
+      const list = c.categories[target.gallery].photos;
+      if (!list.includes(id)) list.push(id);
+    };
     queue.setHandlers({
       hasPhoto: (id) => Boolean(photos?.[id]),
-      onReady: (photo) =>
+      onReady: (photo, job) =>
         update((c) => {
           c.photos[photo.id] ??= photo;
+          place(c, photo.id, job?.target);
         }),
+      onDuplicate: (id, job) => {
+        if (job?.target && photos?.[id]) update((c) => place(c, id, job.target));
+      },
     });
   }, [queue, photos, update]);
 
@@ -206,6 +218,7 @@ function Dashboard({ email, onSignOut }) {
             <span>Dashboard</span>
           </div>
           <div className="adm-publish">
+            <UploadIndicator onOpen={() => setParams({}, { replace: true })} />
             <span className={cx('adm-status', `is-${draft.status}`)} role="status">
               {STATUS[draft.status]}
               {draft.status === 'saved' && (draft.unpublished ? ' · not live yet' : draft.publishedAt ? ` · live since ${formatDate(draft.publishedAt)}` : '')}

@@ -1,5 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { GENERAL_ALBUM } from '../cms/schema.js';
 import { api, ApiError } from './api.js';
+
+/**
+ * Photos uploaded before albums existed get one: the category whose gallery,
+ * cover or header uses them, else General. Returns true if anything changed.
+ */
+function assignMissingAlbums(content) {
+  let changed = false;
+  Object.values(content.photos).forEach((photo) => {
+    if (photo.album) return;
+    const home = Object.entries(content.categories).find(
+      ([, c]) => c.photos.includes(photo.id) || c.cover?.photo === photo.id || c.hero?.photo === photo.id,
+    );
+    photo.album = home?.[0] ?? GENERAL_ALBUM;
+    changed = true;
+  });
+  return changed;
+}
 
 const SAVE_DELAY_MS = 700;
 
@@ -18,14 +36,17 @@ export function useDraft() {
   const dirtyRef = useRef(false);
   const savingRef = useRef(null);
   const timerRef = useRef(0);
+  const saveRef = useRef(null);
 
   const load = useCallback(async () => {
     setState((s) => ({ ...s, status: 'loading', error: null }));
     try {
       const data = await api.loadContent();
+      const migrated = assignMissingAlbums(data.content);
       contentRef.current = data.content;
       etagRef.current = data.etag;
-      dirtyRef.current = false;
+      dirtyRef.current = migrated;
+      if (migrated) timerRef.current = setTimeout(() => saveRef.current?.().catch(() => {}), SAVE_DELAY_MS);
       setState({ status: 'saved', content: data.content, error: null, publishedAt: data.publishedAt, unpublished: data.unpublished });
     } catch (error) {
       setState((s) => ({ ...s, status: 'failed', error: error.message }));
@@ -63,6 +84,10 @@ export function useDraft() {
     });
     return savingRef.current;
   }, []);
+
+  useEffect(() => {
+    saveRef.current = save;
+  }, [save]);
 
   /** Apply an edit: `recipe` receives a copy of the draft to change in place. */
   const update = useCallback(

@@ -65,7 +65,9 @@ describe('content', () => {
   });
 
   it('links services and categories to entries that exist', () => {
-    for (const service of services) expect(categories.some((c) => c.slug === service.category)).toBe(true);
+    for (const service of services.filter((s) => s.category)) {
+      expect(categories.some((c) => c.slug === service.category)).toBe(true);
+    }
     for (const category of categories.filter((c) => c.service)) {
       expect(services.some((s) => s.slug === category.service)).toBe(true);
     }

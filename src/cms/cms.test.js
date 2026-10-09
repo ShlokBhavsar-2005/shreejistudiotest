@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { applyCategory, publishedFeatured, slotPhoto } from './apply.js';
-import { emptyContent, photoFiles, usedPhotoIds, validateContent } from './schema.js';
+import { emptyContent, photoFiles, removePhoto, usedPhotoIds, validateContent } from './schema.js';
 import { resolvePhoto } from '../lib/photo-source.js';
 
 const photo = (id, extra = {}) => ({
@@ -48,6 +48,18 @@ describe('validateContent', () => {
     const content = emptyContent();
     content.photos['../evil'] = photo('../evil');
     expect(() => validateContent(content)).toThrow(/Invalid photo id/);
+  });
+
+  it('removes a photo from the library and every place it is used', () => {
+    const content = withPhotos('a-photo-1', 'b-photo-2');
+    content.home.hero = { photo: 'a-photo-1', focus: [50, 50] };
+    content.featured = [{ photo: 'a-photo-1', category: 'wedding' }, { photo: 'b-photo-2', category: 'wedding' }];
+    content.categories.wedding = { cover: { photo: 'a-photo-1', focus: [50, 50] }, hero: null, photos: ['a-photo-1', 'b-photo-2'] };
+    content.services.x = { hero: { photo: 'a-photo-1', focus: [50, 50] } };
+    removePhoto(content, 'a-photo-1');
+    expect(usedPhotoIds(content)).toEqual(new Set(['b-photo-2']));
+    expect(content.photos['a-photo-1']).toBeUndefined();
+    expect(() => validateContent(content)).not.toThrow();
   });
 
   it('lists used photos and stored files', () => {

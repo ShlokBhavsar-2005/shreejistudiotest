@@ -14,7 +14,9 @@
  *     services:   { [slug]: { hero: Slot | null } },
  *   }
  *
- *   Photo = { id, name, alt, caption, width, height, color, lqip, widths: number[], uploadedAt }
+ *   Photo = { id, name, album, alt, caption, width, height, color, lqip, widths: number[], uploadedAt }
+ *     album = a category slug, or 'general' for photos that belong to no category
+ *     (homepage, about…). Albums only organise the dashboard; the site ignores them.
  *   Slot  = { photo: id, focus: [x%, y%] }      // focus = the point kept in view when cropped
  *
  * Each photo is stored once, under p/<id>/ in the public bucket:
@@ -23,6 +25,8 @@
  */
 
 export const SCHEMA_VERSION = 1;
+
+export const GENERAL_ALBUM = 'general';
 
 /** Widths generated for each photo (never wider than the original). */
 export const PHOTO_WIDTHS = [480, 960, 1600, 2400];
@@ -60,6 +64,27 @@ export function usedPhotoIds(content) {
   });
   Object.values(content.services ?? {}).forEach((s) => addSlot(s.hero));
   return ids;
+}
+
+/**
+ * Removes a photo from the library and from every place the layout uses it
+ * (mutates `content`). Its files are cleaned up later, on publish.
+ */
+export function removePhoto(content, id) {
+  delete content.photos[id];
+  const clear = (slot) => (slot?.photo === id ? null : slot);
+  content.home.hero = clear(content.home.hero);
+  content.about.portrait = clear(content.about.portrait);
+  content.featured = content.featured.filter((item) => item.photo !== id);
+  Object.values(content.categories).forEach((c) => {
+    c.cover = clear(c.cover);
+    c.hero = clear(c.hero);
+    c.photos = c.photos.filter((p) => p !== id);
+  });
+  Object.values(content.services).forEach((s) => {
+    s.hero = clear(s.hero);
+  });
+  return content;
 }
 
 /** Where a photo is used, as readable labels (for the library and delete warnings). */
@@ -114,6 +139,7 @@ function cleanPhoto(id, photo) {
   return {
     id,
     name: text(photo.name, 'name'),
+    album: typeof photo.album === 'string' && SLUG_PATTERN.test(photo.album) ? photo.album : GENERAL_ALBUM,
     alt: text(photo.alt, 'alt'),
     caption: text(photo.caption, 'caption'),
     width: int(photo.width, `Photo "${id}" width`, 16, 20000),

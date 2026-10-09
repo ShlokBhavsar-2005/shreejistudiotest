@@ -37,6 +37,7 @@ export default function CategoriesSection() {
           <SlotField
             label="Cover"
             hint="The tall photo on this category's card in the Portfolio section."
+            album={slug}
             aspect="3 / 4"
             value={entry.cover}
             fallback={category.cover}
@@ -49,6 +50,7 @@ export default function CategoriesSection() {
           <SlotField
             label="Header background"
             hint="The photo behind the title when the category page is opened."
+            album={slug}
             aspect="16 / 9"
             value={entry.hero}
             fallback={category.hero}
@@ -62,7 +64,9 @@ export default function CategoriesSection() {
 
         <PhotoListField
           label={`${category.title} gallery`}
-          hint="The photos on the category page, in this order. Drag or use the arrows to reorder."
+          hint="The photos on the category page, in this order. Upload new photos straight into it, or add ones already in the library. Drag or use the arrows to reorder."
+          album={slug}
+          uploadTarget={{ gallery: slug }}
           items={entry.photos.map((id) => ({ id }))}
           fallbackPhotos={entry.photos.length ? [] : category.photos}
           onChange={(next) =>

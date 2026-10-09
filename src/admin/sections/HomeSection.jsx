@@ -1,3 +1,4 @@
+import { GENERAL_ALBUM } from '../../cms/schema.js';
 import { defaultHero } from '../../content/home.js';
 import { categories, defaultFeatured } from '../../content/portfolio.js';
 import { useAdmin } from '../AdminContext.js';
@@ -16,6 +17,7 @@ export default function HomeSection() {
       <SlotField
         label="Homepage hero"
         hint="The full-screen photo at the very top of the homepage."
+        album={GENERAL_ALBUM}
         aspect="16 / 9"
         value={content.home.hero}
         fallback={defaultHero}
@@ -28,7 +30,8 @@ export default function HomeSection() {
 
       <PhotoListField
         label="Circular gallery"
-        hint="The curved strip under the hero. Each photo opens the category you pick for it. 6–12 photos work best."
+        hint="The curved strip under the hero. Each photo opens its category (set automatically from its album; change it below). 6–12 photos work best."
+        album="all"
         items={items}
         fallbackPhotos={content.featured.length ? [] : defaultFeatured.map((f) => f.photo)}
         onChange={(next) =>
@@ -66,8 +69,10 @@ export default function HomeSection() {
   );
 }
 
-/** Link a new gallery photo to the category it's already in, if any. */
+/** Link a new gallery photo to its album's category, else a category it's used in. */
 function guessCategory(content, id) {
+  const album = content.photos[id]?.album;
+  if (categories.some((c) => c.slug === album)) return album;
   const found = Object.entries(content.categories).find(([, c]) => c.photos.includes(id) || c.cover?.photo === id || c.hero?.photo === id);
   return found?.[0] ?? categories[0].slug;
 }

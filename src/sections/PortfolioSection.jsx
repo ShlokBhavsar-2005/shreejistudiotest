@@ -18,7 +18,7 @@ export default function PortfolioSection() {
         <p className="section-intro">Every frame is a carefully crafted story. Select a category to explore.</p>
       </Reveal>
 
-      <ul className="category-grid" role="list">
+      <ul className="category-grid" role="list" style={{ '--cards': categories.length }}>
         {categories.map((category, i) => (
           <Reveal as="li" key={category.slug} delay={i * 130}>
             <Link
@@ -31,7 +31,7 @@ export default function PortfolioSection() {
                 <Photo
                   photo={category.cover}
                   fill
-                  sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                  sizes={`(max-width: 1024px) 50vw, ${Math.ceil(100 / categories.length)}vw`}
                 />
               </span>
               <span className="category-card-body">

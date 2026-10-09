@@ -10,7 +10,7 @@ import PhotoPicker from './PhotoPicker.jsx';
  *
  * @param {{ photo: string, focus: number[] } | null} value
  */
-export default function SlotField({ label, hint, aspect = '16 / 9', value, fallback, onChange }) {
+export default function SlotField({ label, hint, album, aspect = '16 / 9', value, fallback, onChange }) {
   const { draft } = useAdmin();
   const [picking, setPicking] = useState(false);
   const photo = value ? libraryPhoto(draft.content, value.photo, value.focus) : null;
@@ -75,6 +75,7 @@ export default function SlotField({ label, hint, aspect = '16 / 9', value, fallb
       <PhotoPicker
         open={picking}
         title={`Choose: ${label}`}
+        album={album}
         onClose={() => setPicking(false)}
         onPick={([id]) => onChange({ photo: id, focus: value?.photo === id ? focus : [50, 50] })}
       />

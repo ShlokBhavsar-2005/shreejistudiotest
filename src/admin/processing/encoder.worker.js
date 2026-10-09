@@ -14,25 +14,12 @@
 import encodeAvif from '@jsquash/avif/encode.js';
 import encodeWebp from '@jsquash/webp/encode.js';
 import { FALLBACK_WIDTH, PHOTO_WIDTHS } from '../../cms/schema.js';
+import { photoId } from './photoId.js';
 
 const MASTER_MAX = 4000;
 const LQIP_WIDTH = 24;
 const AVIF_OPTIONS = { quality: 52, speed: 7 };
 const WEBP_OPTIONS = { quality: 78, method: 4 };
-
-const slugify = (name) =>
-  name
-    .replace(/\.[^.]+$/, '')
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40) || 'photo';
-
-async function hashHex(buffer, length = 10) {
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', buffer));
-  return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, length);
-}
 
 /** High-quality downscale: halve repeatedly, then a final resample to the exact size. */
 function resize(source, width, height) {
@@ -80,7 +67,7 @@ async function processPhoto(file, report) {
   const { width, height } = bitmap;
   if (width < 200 || height < 200) throw new Error('This photo is too small (under 200px).');
 
-  const id = `${slugify(file.name)}-${await hashHex(buffer)}`;
+  const id = await photoId(file.name, buffer);
   const scale = (w) => Math.max(1, Math.round((height * w) / width));
   const widths = PHOTO_WIDTHS.filter((w) => w < width);
   if (width <= PHOTO_WIDTHS.at(-1)) widths.push(width); // the original size, when it is within range
