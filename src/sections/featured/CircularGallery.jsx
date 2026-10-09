@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react';
 import { prefersReducedMotion } from '../../lib/dom.js';
 import { GalleryEngine } from './galleryEngine.js';
 
@@ -15,7 +15,7 @@ export default function CircularGallery({ items, label, animateIn, paused = fals
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
-  const handleSelect = useEffectEvent((index) => onSelect?.(index));
+  const handleSelect = useEffectEvent((index, card) => onSelect?.(index, card));
   const handleError = useEffectEvent((error) => onError?.(error));
 
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function CircularGallery({ items, label, animateIn, paused = fals
           items,
           animateIn,
           autoScroll: !prefersReducedMotion(),
-          onSelect: (index) => handleSelect(index),
+          onSelect: (index, card) => handleSelect(index, card),
           onError: (error) => handleError(error),
         });
         engineRef.current = engine;
@@ -48,7 +48,8 @@ export default function CircularGallery({ items, label, animateIn, paused = fals
     };
   }, [items, animateIn]);
 
-  useEffect(() => {
+  // Layout effect: hold/release in the same frame as the viewer opens/closes.
+  useLayoutEffect(() => {
     engineRef.current?.setHeld(paused);
   }, [paused]);
 
@@ -57,7 +58,7 @@ export default function CircularGallery({ items, label, animateIn, paused = fals
     if (!engine) return;
     if (event.key === 'ArrowRight') engine.step(1);
     else if (event.key === 'ArrowLeft') engine.step(-1);
-    else if (event.key === 'Enter' || event.key === ' ') onSelect?.(engine.centeredItem());
+    else if (event.key === 'Enter' || event.key === ' ') engine.selectCentered();
     else return;
     event.preventDefault();
   };

@@ -29,6 +29,7 @@ const MEDIA_FRAGMENT = /* glsl */ `
   uniform sampler2D tMap;
   uniform float uBorderRadius;
   uniform float uLoaded;
+  uniform float uAlpha;
   varying vec2 vUv;
   float roundedBoxSDF(vec2 p, vec2 b, float r) {
     vec2 d = abs(p) - b;
@@ -44,7 +45,7 @@ const MEDIA_FRAGMENT = /* glsl */ `
     vec3 color = mix(placeholder, texture2D(tMap, uv).rgb, uLoaded);
     float d = roundedBoxSDF(vUv - 0.5, vec2(0.5 - uBorderRadius), uBorderRadius);
     float alpha = 1.0 - smoothstep(-0.002, 0.002, d);
-    gl_FragColor = vec4(color, alpha);
+    gl_FragColor = vec4(color, alpha * uAlpha);
   }
 `;
 
@@ -100,6 +101,7 @@ class Media {
         uImageSizes: { value: image.size ?? [1, 1] },
         uBorderRadius: { value: borderRadius },
         uLoaded: { value: image.size ? 1 : 0 },
+        uAlpha: { value: 1 },
       },
     });
     this.plane = new Mesh(gl, { geometry, program: this.program });
@@ -162,6 +164,21 @@ class Media {
       this.plane.position.y = this.bend > 0 ? -arc : arc;
       this.plane.rotation.z = this.bend > 0 ? -angle : angle;
     }
+  }
+
+  /**
+   * Where this card is on screen: centre, size (CSS px) and tilt (degrees,
+   * clockwise) — the planes are flat at z = 0, so this is exact.
+   */
+  screenRect(bounds) {
+    const { x, y } = this.plane.position;
+    return {
+      x: bounds.left + (x / this.viewport.width + 0.5) * bounds.width,
+      y: bounds.top + (0.5 - y / this.viewport.height) * bounds.height,
+      width: (this.plane.scale.x / this.viewport.width) * bounds.width,
+      height: (this.plane.scale.y / this.viewport.height) * bounds.height,
+      rotation: (-this.plane.rotation.z * 180) / Math.PI,
+    };
   }
 
   contains(wx, wy) {
@@ -232,7 +249,8 @@ export class GalleryEngine {
    * @param {HTMLElement} container
    * @param {object} options
    * @param {{ url: string, label?: string }[]} options.items
-   * @param {(index: number) => void} [options.onSelect] tap/click on a photo
+   * @param {(index: number, card: object) => void} [options.onSelect] tap/click on a photo;
+   *   `card` gives its live screen position (getRect) and can hide it (setHidden)
    * @param {(error: Error) => void} [options.onError]   WebGL unavailable or context lost
    */
   constructor(container, { items, onSelect, onError, bend = -1, borderRadius = 0.05, autoScroll = true, animateIn = true }) {
@@ -354,12 +372,32 @@ export class GalleryEngine {
 
   /** Index (into the original items) of the photo nearest the centre. */
   centeredItem() {
-    let best = null;
-    for (const media of this.medias) {
-      const distance = Math.abs(media.plane.position.x);
-      if (!best || distance < best.distance) best = { distance, index: media.index % this.itemCount };
-    }
-    return best?.index ?? 0;
+    return this.centeredMedia().index % this.itemCount;
+  }
+
+  centeredMedia() {
+    return this.medias.reduce((best, media) => (Math.abs(media.plane.position.x) < Math.abs(best.plane.position.x) ? media : best));
+  }
+
+  /**
+   * Handle for a card that opens: its live screen rect, and a way to hide it
+   * while open. The strip stops at once (the page releases it on close).
+   */
+  cardHandle(media) {
+    this.held = true;
+    return {
+      getRect: () => media.screenRect(this.container.getBoundingClientRect()),
+      setHidden: (hidden) => {
+        media.program.uniforms.uAlpha.value = hidden ? 0 : 1;
+        this.render();
+      },
+    };
+  }
+
+  /** Opens the card nearest the centre (keyboard). */
+  selectCentered() {
+    const media = this.centeredMedia();
+    this.onSelect?.(media.index % this.itemCount, this.cardHandle(media));
   }
 
   onPointerDown(e) {
@@ -391,8 +429,8 @@ export class GalleryEngine {
     this.pauseUntil = performance.now() + 600;
     const isTap = !p.moved && !cancelled && performance.now() - p.time < 500;
     if (isTap && this.onSelect) {
-      const index = this.hitTest(e.clientX, e.clientY);
-      if (index !== null) this.onSelect(index);
+      const media = this.hitMedia(e.clientX, e.clientY);
+      if (media) this.onSelect(media.index % this.itemCount, this.cardHandle(media));
     }
   }
 
@@ -403,17 +441,21 @@ export class GalleryEngine {
     this.pauseUntil = performance.now() + 250;
   }
 
-  hitTest(clientX, clientY) {
+  hitMedia(clientX, clientY) {
     const rect = this.container.getBoundingClientRect();
     const wx = ((clientX - rect.left) / rect.width - 0.5) * this.viewport.width;
     const wy = (0.5 - (clientY - rect.top) / rect.height) * this.viewport.height;
-    const hit = this.medias.find((media) => media.contains(wx, wy));
-    return hit ? hit.index % this.itemCount : null;
+    return this.medias.find((media) => media.contains(wx, wy)) ?? null;
   }
 
   /** Holds the strip still (e.g. while a photo is open); it eases back into motion when released. */
   setHeld(held) {
-    if (this.held && !held) this.pauseUntil = performance.now() + 350;
+    if (this.held && !held) {
+      this.pauseUntil = performance.now() + 350;
+      this.held = false;
+      this.syncRunning();
+      return;
+    }
     this.held = held;
   }
 
@@ -443,6 +485,11 @@ export class GalleryEngine {
     }
     this.scroll.current = lerp(this.scroll.current, this.scroll.target, 1 - Math.pow(1 - this.scroll.ease, frames));
     this.render();
+    // Held and settled (a photo is open on top): stop drawing until released.
+    if (this.held && Math.abs(this.scroll.target - this.scroll.current) < 0.001) {
+      this.raf = 0;
+      return;
+    }
     this.raf = requestAnimationFrame((t) => this.tick(t));
   }
 

@@ -39,7 +39,7 @@ function GalleryFallback({ onSelect }) {
 
 export default function FeaturedSection() {
   const introPhase = useIntroPhase();
-  // The photo shown enlarged (the gallery holds still meanwhile).
+  // The card lifted out of the gallery: { index, card } (the gallery holds still meanwhile).
   const [viewing, setViewing] = useState(null);
   const [useWebGL, setUseWebGL] = useState(isWebGLAvailable);
   const [animateIn] = useState(() => !hasAnimatedIn);
@@ -62,16 +62,23 @@ export default function FeaturedSection() {
                 label={GALLERY_LABEL}
                 animateIn={animateIn}
                 paused={viewing !== null}
-                onSelect={setViewing}
+                onSelect={(index, card) => setViewing({ index, card })}
                 onError={() => setUseWebGL(false)}
               />
             </Suspense>
           )
         ) : (
-          <GalleryFallback onSelect={setViewing} />
+          <GalleryFallback onSelect={(index) => setViewing({ index, card: null })} />
         )}
       </div>
-      {viewing !== null && <FeaturedViewer photo={featured[viewing].photo} onClose={() => setViewing(null)} />}
+      {viewing && (
+        <FeaturedViewer
+          photo={featured[viewing.index].photo}
+          src={galleryItems[viewing.index].url}
+          card={viewing.card}
+          onClose={() => setViewing(null)}
+        />
+      )}
 
       <div className="featured-caption container">
         <h1 id="featured-heading">

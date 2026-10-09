@@ -1,31 +1,76 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '../../components/Icons.jsx';
 import Photo from '../../components/Photo/Photo.jsx';
 import { useFocusTrap, useScrollLock } from '../../hooks/index.js';
+import { prefersReducedMotion } from '../../lib/dom.js';
 
-const CLOSE_MS = 280;
+const OPEN = { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+const CLOSE = { duration: 420, easing: 'cubic-bezier(0.55, 0, 0.3, 1)' };
+
+/** Transform that places the centred card exactly over `from` (centre, size, tilt). */
+function transformFrom(card, from) {
+  const box = card.getBoundingClientRect();
+  const dx = from.x - (box.left + box.width / 2);
+  const dy = from.y - (box.top + box.height / 2);
+  return `translate(${dx}px, ${dy}px) rotate(${from.rotation}deg) scale(${from.width / box.width}, ${from.height / box.height})`;
+}
 
 /**
- * A featured photo, enlarged over a blurred page. Tapping the backdrop (or
- * Escape, or the close button) puts it away; the gallery behind is held
- * still meanwhile by FeaturedSection.
+ * The tapped gallery card, lifted out of the strip: it rises from its exact
+ * place (size, position and tilt) to the centre over a blurred page, and
+ * flies back on close. Same shape and crop as the gallery card, bigger.
+ * Only transform and opacity animate, so it stays smooth.
+ *
+ * @param card  from the gallery engine: getRect() and setHidden(); absent for the no-WebGL row
  */
-export default function FeaturedViewer({ photo, onClose }) {
-  const [closing, setClosing] = useState(false);
+export default function FeaturedViewer({ photo, src, card, onClose }) {
   const rootRef = useRef(null);
+  const cardRef = useRef(null);
+  const backdropRef = useRef(null);
   const closeRef = useRef(null);
+  const [closing, setClosing] = useState(false);
 
   useScrollLock(true);
   useFocusTrap(rootRef, true, { initialFocusRef: closeRef });
 
+  useLayoutEffect(() => {
+    const el = cardRef.current;
+    const reduce = prefersReducedMotion();
+    backdropRef.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+    if (card && !reduce) {
+      el.animate([{ transform: transformFrom(el, card.getRect()), borderRadius: '5%' }, { transform: 'none' }], OPEN);
+      card.setHidden(true);
+    } else {
+      el.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
+    }
+    // Only on mount: the card handle is fixed for this opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const close = () => {
     if (closing) return;
     setClosing(true);
-    setTimeout(onClose, CLOSE_MS);
+    const el = cardRef.current;
+    const reduce = prefersReducedMotion();
+    backdropRef.current.animate([{ opacity: 1 }, { opacity: 0 }], { duration: CLOSE.duration, easing: 'ease-in', fill: 'forwards' });
+    const flight =
+      card && !reduce
+        ? el.animate([{ transform: 'none' }, { transform: transformFrom(el, card.getRect()) }], { ...CLOSE, fill: 'forwards' })
+        : el.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(0.96)' }], { duration: 240, easing: 'ease-in', fill: 'forwards' });
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      card?.setHidden(false);
+      onClose();
+    };
+    flight.finished.then(finish, finish);
+    // Animations can stall in a background tab; never leave the page locked.
+    setTimeout(finish, CLOSE.duration + 200);
   };
-  const onEscape = useEffectEvent(close);
 
+  const onEscape = useEffectEvent(close);
   useEffect(() => {
     const onKeyDown = (event) => event.key === 'Escape' && onEscape();
     document.addEventListener('keydown', onKeyDown);
@@ -35,23 +80,20 @@ export default function FeaturedViewer({ photo, onClose }) {
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       if (app) app.inert = false;
+      card?.setHidden(false);
     };
-  }, []);
+  }, [card]);
 
   return createPortal(
-    <div
-      ref={rootRef}
-      className={closing ? 'featured-viewer is-closing' : 'featured-viewer'}
-      role="dialog"
-      aria-modal="true"
-      aria-label={photo.caption || photo.alt || 'Photo'}
-      onClick={close}
-    >
+    <div ref={rootRef} className="featured-viewer" role="dialog" aria-modal="true" aria-label={photo.caption || photo.alt || 'Photo'}>
+      <div ref={backdropRef} className="featured-viewer-backdrop" onClick={close} />
       <button ref={closeRef} type="button" className="featured-viewer-close" aria-label="Close photo" onClick={close}>
         <CloseIcon />
       </button>
-      <figure className="featured-viewer-photo" onClick={(e) => e.stopPropagation()}>
-        <Photo photo={photo} fit="contain" fill priority sizes="(max-width: 768px) 100vw, 80vw" />
+      <figure ref={cardRef} className="featured-card">
+        {/* The gallery already loaded this size, so the card is never empty; a sharper one fades in over it. */}
+        {src && <img className="featured-card-base" src={src} alt="" decoding="sync" />}
+        <Photo photo={photo} fill sizes="(max-width: 768px) 86vw, 560px" alt={photo.alt} />
       </figure>
     </div>,
     document.body,
