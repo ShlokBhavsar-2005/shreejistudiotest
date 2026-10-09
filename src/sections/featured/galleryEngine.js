@@ -64,7 +64,7 @@ const TEXT_FRAGMENT = /* glsl */ `
 const lerp = (a, b, t) => a + (b - a) * t;
 
 const SCROLL_EASE = 0.05;
-// Auto-scroll eases up from standstill (first appearance, and after a photo closes).
+// Auto-scroll eases up from standstill when the gallery first appears.
 const RAMP_MS = 2500;
 const easeInOut = (t) => t * t * (3 - 2 * t);
 
@@ -487,7 +487,8 @@ export class GalleryEngine {
     if (this.held && !held) {
       this.held = false;
       this.scroll.ease = SCROLL_EASE;
-      this.rampStart = performance.now();
+      // Straight back to full speed (the slow ease-up is only for first appearance).
+      this.rampStart = performance.now() - RAMP_MS;
       this.syncRunning();
       return;
     }
