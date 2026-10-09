@@ -399,7 +399,8 @@ export class GalleryEngine {
       // Distance from the card's slot to the centre, measured from where the strip is heading.
       const x = media.plane.position.x - (this.scroll.target - this.scroll.current);
       this.scroll.target += x;
-      this.scroll.ease = 0.16;
+      // About as long as the card's own rise, so the gap arrives with it.
+      this.scroll.ease = 0.075;
       this.start();
     };
     return {

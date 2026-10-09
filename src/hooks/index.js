@@ -9,7 +9,7 @@ export function useReveal() {
   return useCallback((el) => (el ? observeReveal(el) : undefined), []);
 }
 
-/** Current homepage intro phase ('pending' | 'playing' | 'landing' | null). */
+/** Current homepage intro phase ('pending' | 'playing' | 'landing' | 'handoff' | null). */
 export function useIntroPhase() {
   return useSyncExternalStore(subscribeIntro, getIntroPhase, () => null);
 }

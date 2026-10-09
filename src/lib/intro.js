@@ -1,7 +1,7 @@
 /**
  * Homepage intro state, stored on <html data-intro="…"> so CSS can hide the
  * page before React even mounts (the decision is made by an inline script in
- * index.html). Phases: 'pending' → 'playing' → 'landing' → (removed).
+ * index.html). Phases: 'pending' → 'playing' → 'landing' → 'handoff' → (removed).
  */
 const listeners = new Set();
 const ACTIVE_PHASES = new Set(['pending', 'playing']);

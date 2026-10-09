@@ -5,8 +5,9 @@ import Photo from '../../components/Photo/Photo.jsx';
 import { useFocusTrap, useScrollLock } from '../../hooks/index.js';
 import { prefersReducedMotion } from '../../lib/dom.js';
 
-const OPEN = { duration: 620, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
-const CLOSE = { duration: 520, easing: 'cubic-bezier(0.55, 0, 0.3, 1)' };
+// Gentle start and settle (no sudden leap towards the viewer).
+const OPEN = { duration: 950, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' };
+const CLOSE = { duration: 650, easing: 'cubic-bezier(0.5, 0, 0.25, 1)' };
 
 /**
  * Transform that places the centred card exactly over `from` (centre, size, tilt).
@@ -42,7 +43,7 @@ export default function FeaturedViewer({ photo, src, card, onClose }) {
   useLayoutEffect(() => {
     const el = cardRef.current;
     const reduce = prefersReducedMotion();
-    backdropRef.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' });
+    backdropRef.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 650, easing: 'ease-in-out' });
     if (card && !reduce) {
       el.animate([{ transform: transformFrom(el, card.getRect()), borderRadius: '5%' }, { transform: 'none' }], OPEN);
       card.setHidden(true);

@@ -10,6 +10,7 @@ const CHAR_STAGGER_MS = 92;
 const CHAR_MS = 920;
 const HOLD_MS = 250;
 const FLY_MS = 1500;
+const HANDOFF_MS = 350; // keep in sync with html[data-intro='handoff'] .site-logo-text in base.css
 
 /**
  * Brand intro: letters rise in, then the wordmark flies into the header logo
@@ -71,8 +72,9 @@ export default function IntroOverlay() {
           animation.cancel();
         }
       });
-      setIntroPhase('landing');
-      run(overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'ease', fill: 'forwards' })).then(
+      // Finished animations leave the wordmark on the header logo: same cross-fade as the normal ending.
+      setIntroPhase('handoff');
+      run(overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HANDOFF_MS, easing: 'linear', fill: 'forwards' })).then(
         complete,
         () => {},
       );
@@ -154,11 +156,17 @@ export default function IntroOverlay() {
         const scale = target.width / from.width;
         flights.push(
           run(logo.animate([{ transform: 'none' }, { transform: `translate3d(${dx}px, ${dy}px, 0) scale(${scale})` }], { duration: FLY_MS, easing: SOFT_OUT, fill: 'forwards' })),
-          run(logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: FLY_MS - 200, easing: 'ease-in-out', fill: 'forwards' })),
         );
       }
       await Promise.all(flights);
-      if (!skipping) complete();
+      if (cancelled || skipping) return;
+
+      // Hand-off: the wordmark now sits exactly on the header logo. Cross-fade the
+      // two at the same linear rate (see base.css), so the combined brightness
+      // never dips — no flicker as the real text takes over.
+      setIntroPhase('handoff');
+      await run(overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: HANDOFF_MS, easing: 'linear', fill: 'forwards' }));
+      complete();
     };
 
     play().catch(() => {

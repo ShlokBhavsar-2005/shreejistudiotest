@@ -133,8 +133,12 @@ html[data-intro='playing'] :is(.site-header, #main, .site-footer, .scroll-progre
   pointer-events: none;
   transition: none;
 }
-html[data-intro] .site-logo-text {
+html[data-intro]:not([data-intro='handoff']) .site-logo-text {
   opacity: 0;
+}
+/* Fades in at the same linear rate as the landed wordmark fades out (IntroOverlay). */
+html[data-intro='handoff'] .site-logo-text {
+  transition: opacity 0.35s linear;
 }
 
 /* ── Layout primitives ── */
