@@ -22,9 +22,9 @@ function transformFrom(card, from) {
 
 /**
  * The tapped gallery card, lifted out of the strip: it rises from its exact
- * place (size, position and tilt) to the centre over a blurred page. On close
- * it settles into the strip's centre slot while the strip glides that card
- * into place underneath, then the strip eases back into motion. Same shape and crop as the gallery card, bigger.
+ * place (size, position and tilt) to the centre over a blurred page, while
+ * the strip behind slides its now-empty slot to the centre. On close the card
+ * drops back into that slot and the strip eases back into motion. Same shape and crop as the gallery card, bigger.
  * Only transform and opacity animate, so it stays smooth.
  *
  * @param card  from the gallery engine: getRect() and setHidden(); absent for the no-WebGL row
@@ -46,6 +46,8 @@ export default function FeaturedViewer({ photo, src, card, onClose }) {
     if (card && !reduce) {
       el.animate([{ transform: transformFrom(el, card.getRect()), borderRadius: '5%' }, { transform: 'none' }], OPEN);
       card.setHidden(true);
+      // Behind the blur, the strip slides its empty slot to the centre, ready for the card to return to.
+      card.glideToCentre();
     } else {
       el.animate([{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
     }

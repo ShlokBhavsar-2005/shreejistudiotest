@@ -395,13 +395,20 @@ export class GalleryEngine {
     // Freeze exactly here, so the card's place doesn't drift while it is open.
     this.held = true;
     this.scroll.target = this.scroll.current;
+    const glide = () => {
+      // Distance from the card's slot to the centre, measured from where the strip is heading.
+      const x = media.plane.position.x - (this.scroll.target - this.scroll.current);
+      this.scroll.target += x;
+      this.scroll.ease = 0.16;
+      this.start();
+    };
     return {
       getRect: () => media.screenRect(this.container.getBoundingClientRect()),
-      /** Glides the strip until this card is in the centre slot; returns that slot's screen rect. */
+      /** Glides the strip quickly until this (hidden) card's slot is in the centre. */
+      glideToCentre: () => glide(),
+      /** Same glide (a no-op if already centred); returns the centre slot's screen rect. */
       returnToCentre: () => {
-        this.scroll.target = this.scroll.current + media.plane.position.x;
-        this.scroll.ease = 0.14;
-        this.start();
+        glide();
         const bounds = this.container.getBoundingClientRect();
         return {
           x: bounds.left + bounds.width / 2,
@@ -420,6 +427,7 @@ export class GalleryEngine {
 
   /** Opens the card nearest the centre (keyboard). */
   selectCentered() {
+    if (!this.viewport) return;
     const media = this.centeredMedia();
     this.onSelect?.(media.index % this.itemCount, this.cardHandle(media));
   }
@@ -466,6 +474,7 @@ export class GalleryEngine {
   }
 
   hitMedia(clientX, clientY) {
+    if (!this.viewport) return null; // not laid out yet (e.g. mounted while hidden)
     const rect = this.container.getBoundingClientRect();
     const wx = ((clientX - rect.left) / rect.width - 0.5) * this.viewport.width;
     const wy = (0.5 - (clientY - rect.top) / rect.height) * this.viewport.height;
