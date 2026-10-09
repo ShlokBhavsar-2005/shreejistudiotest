@@ -1,11 +1,14 @@
 /**
  * Portfolio categories and their galleries.
  *
- * Every photo below is an Unsplash placeholder. To use real work, put the
- * file in /photos (e.g. photos/wedding/first-dance.jpg) and replace the
- * entry with:  local('wedding/first-dance.jpg', { alt: '…', caption: 'First Dance' })
+ * The photos below are defaults (Unsplash placeholders). Photos chosen in the
+ * dashboard (/admin) replace them per slot once published — see src/cms/apply.js.
+ * A file in /photos can also be used directly:
+ *   local('wedding/first-dance.jpg', { alt: '…', caption: 'First Dance' })
  */
+import { applyCategory, publishedFeatured } from '../cms/apply.js';
 import { unsplash } from '../lib/photo-source.js';
+import published from './published.js';
 
 /** Builds placeholder gallery entries: [unsplashId, caption, width/height ratio]. */
 const placeholders = (category, entries) =>
@@ -18,7 +21,8 @@ const LANDSCAPE = 3 / 2;
 const TALL = 4 / 5;
 const SQUARE = 1;
 
-export const categories = [
+/** Before any dashboard changes (also shown in the dashboard as each slot's default). */
+export const defaultCategories = [
   {
     slug: 'wedding',
     title: 'Wedding',
@@ -141,16 +145,21 @@ export const categories = [
   },
 ];
 
+export const categories = defaultCategories.map((category) => applyCategory(category, published));
+
 export const getCategory = (slug) => categories.find((c) => c.slug === slug) ?? null;
 
 /** Photos shown in the homepage WebGL gallery; each links to its category. */
-export const featured = [
-  { category: 'wedding', photo: categories[0].photos[0] },
-  { category: 'interior', photo: categories[1].photos[0] },
-  { category: 'product', photo: categories[2].photos[0] },
-  { category: 'corporate', photo: categories[3].photos[0] },
-  { category: 'events', photo: categories[4].photos[0] },
-  { category: 'wedding', photo: categories[0].photos[4] },
-  { category: 'interior', photo: categories[1].photos[2] },
-  { category: 'events', photo: categories[4].photos[2] },
+const byDefault = (slug, index) => defaultCategories.find((c) => c.slug === slug).photos[index];
+export const defaultFeatured = [
+  { category: 'wedding', photo: byDefault('wedding', 0) },
+  { category: 'interior', photo: byDefault('interior', 0) },
+  { category: 'product', photo: byDefault('product', 0) },
+  { category: 'corporate', photo: byDefault('corporate', 0) },
+  { category: 'events', photo: byDefault('events', 0) },
+  { category: 'wedding', photo: byDefault('wedding', 4) },
+  { category: 'interior', photo: byDefault('interior', 2) },
+  { category: 'events', photo: byDefault('events', 2) },
 ].map((item) => ({ ...item, label: getCategory(item.category).title }));
+
+export const featured = publishedFeatured(published, categories) ?? defaultFeatured;

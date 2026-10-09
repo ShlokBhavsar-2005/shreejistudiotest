@@ -10,7 +10,7 @@ import { absoluteUrl, site } from '../config/site.js';
 import { home } from '../content/home.js';
 import { categories, featured, getCategory } from '../content/portfolio.js';
 import { getService, services } from '../content/services.js';
-import { unsplashUrl } from './photo-source.js';
+import { cmsFallbackSize, cmsFallbackUrl, unsplashUrl } from './photo-source.js';
 
 const SHARE_WIDTH = 1200;
 const SHARE_HEIGHT = 630;
@@ -30,6 +30,9 @@ export function createShareImageResolver(manifest = {}) {
         alt: photo.alt,
       };
     }
+    if (photo.type === 'cms') {
+      return { url: cmsFallbackUrl(photo), ...cmsFallbackSize(photo), alt: photo.alt };
+    }
     const entry = photo.type === 'local' ? manifest[photo.key] : null;
     if (!entry) return null;
     return {
@@ -45,6 +48,7 @@ export function createShareImageResolver(manifest = {}) {
 export function createImageUrlResolver(manifest = {}) {
   return (photo) => {
     if (photo?.type === 'unsplash') return unsplashUrl(photo, 1600, { format: 'jpg', quality: 80 });
+    if (photo?.type === 'cms') return cmsFallbackUrl(photo);
     const entry = photo?.type === 'local' ? manifest[photo.key] : null;
     return entry ? absoluteUrl(entry.src) : null;
   };
@@ -104,6 +108,18 @@ export function buildRouteMeta(pathname, manifest = {}) {
   const path = normalizePath(pathname);
   const segments = path.split('/').filter(Boolean);
   const base = { canonical: absoluteUrl(path), path, robots: 'index, follow', type: 'website', preloadPhoto: null };
+
+  if (path === '/admin') {
+    return {
+      ...base,
+      canonical: null,
+      robots: 'noindex, nofollow',
+      title: `Dashboard | ${site.name}`,
+      description: 'Site dashboard.',
+      image: null,
+      jsonLd: [],
+    };
+  }
 
   if (path === '/') {
     const image = resolveImage(featured[0].photo);

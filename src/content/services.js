@@ -1,6 +1,8 @@
+import { applyService } from '../cms/apply.js';
 import { unsplash } from '../lib/photo-source.js';
+import published from './published.js';
 
-export const services = [
+export const defaultServices = [
   {
     slug: 'wedding-photography',
     title: 'Wedding Photography',
@@ -122,5 +124,8 @@ export const services = [
     ],
   },
 ];
+
+// Header photos can be replaced from the dashboard; the text lives here.
+export const services = defaultServices.map((service) => applyService(service, published));
 
 export const getService = (slug) => services.find((s) => s.slug === slug) ?? null;

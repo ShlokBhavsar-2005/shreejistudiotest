@@ -13,8 +13,10 @@ export const site = {
     'Shreeji Studio — wedding, product, interior, corporate and event photography by Chirag Bhavsar. Over 25 years of crafting timeless images in Ahmedabad, Gujarat.',
 
   // Production origin, no trailing slash. Used for canonical URLs, Open Graph
-  // tags and the sitemap. Update this before deploying.
-  url: 'https://www.shreejistudio.com',
+  // tags and the sitemap.
+  url: 'https://chiragbhavsar.photography',
+  // Public photo bucket (Cloudflare R2) holding photos uploaded through the dashboard.
+  photosUrl: 'https://photos.chiragbhavsar.photography',
   locale: 'en_IN',
   language: 'en',
 

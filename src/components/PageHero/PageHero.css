@@ -9,9 +9,22 @@
   overflow: hidden;
 }
 
+/* Runs past the bottom edge (clipped) with a solid cap, so a scaled photo
+   layer can never leave a hairline of photo at the seam (see HomeHero.css). */
 .page-hero-media {
   position: absolute;
-  inset: 0;
+  inset: 0 0 -4px;
+}
+
+.page-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #000;
+  pointer-events: none;
 }
 
 .page-hero-media img {

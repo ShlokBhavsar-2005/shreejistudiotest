@@ -1,18 +1,41 @@
-// Cloudflare Workers (static assets) deployment. Workers Builds runs
-// `npx wrangler deploy`, which builds the site first and uploads dist/.
+// Cloudflare Workers deployment. Workers Builds runs `npx wrangler deploy`,
+// which builds the site first and uploads dist/ plus the Worker (dashboard API).
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "shreeji-studio-portfolio",
+  "main": "src/worker/index.js",
   "compatibility_date": "2026-10-06",
+  // The site's own domain (the zone lives in this Cloudflare account).
+  "routes": [
+    { "pattern": "chiragbhavsar.photography", "custom_domain": true },
+    { "pattern": "www.chiragbhavsar.photography", "custom_domain": true }
+  ],
+  "workers_dev": false,
   "build": {
     "command": "npm run build"
   },
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
     // Every route is prerendered to its own .html file; unknown URLs get a real 404.
     "not_found_handling": "404-page",
-    "html_handling": "drop-trailing-slash"
+    "html_handling": "drop-trailing-slash",
+    // Only the API runs the Worker; pages and assets are served without it.
+    "run_worker_first": ["/api/*"]
   },
+  "r2_buckets": [
+    // Public (photos.chiragbhavsar.photography): optimized photos + published content.
+    { "binding": "PHOTOS", "bucket_name": "shreeji-photos" },
+    // Private: dashboard draft, publish history, full-size originals.
+    { "binding": "PRIVATE", "bucket_name": "shreeji-private" }
+  ],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "cold-mode-4a7d.cloudflareaccess.com",
+    // The Application Audience (AUD) tag of the Access application for /admin.
+    "ACCESS_AUD": "",
+    "ADMIN_EMAILS": "cbhavsar36@gmail.com"
+  },
+  // Secret (not in this file): DEPLOY_HOOK_URL — set with `npx wrangler secret put DEPLOY_HOOK_URL`.
   "observability": {
     "enabled": true
   }

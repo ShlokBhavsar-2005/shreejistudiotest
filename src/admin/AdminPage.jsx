@@ -1,0 +1,248 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { site } from '../config/site.js';
+import { api } from './api.js';
+import { AdminContext, cx } from './AdminContext.js';
+import { createUploadQueue } from './processing/uploadQueue.js';
+import CategoriesSection from './sections/CategoriesSection.jsx';
+import HomeSection from './sections/HomeSection.jsx';
+import LibrarySection from './sections/LibrarySection.jsx';
+import OtherSection from './sections/OtherSection.jsx';
+import { useDraft } from './useDraft.js';
+import './admin.css';
+
+const TABS = [
+  { id: 'photos', label: 'Photos', Component: LibrarySection },
+  { id: 'home', label: 'Homepage', Component: HomeSection },
+  { id: 'categories', label: 'Categories', Component: CategoriesSection },
+  { id: 'more', label: 'About & Services', Component: OtherSection },
+];
+
+const STATUS = {
+  loading: 'Loading…',
+  saving: 'Saving…',
+  unsaved: 'Saving…',
+  saved: 'All changes saved',
+  error: 'Not saved',
+  conflict: 'Changed elsewhere',
+  failed: 'Could not load',
+};
+
+const formatDate = (iso) =>
+  iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+
+function useToasts() {
+  const [toasts, setToasts] = useState([]);
+  const notify = useCallback((message, tone = 'info') => {
+    const id = Math.random().toString(36).slice(2);
+    setToasts((list) => [...list, { id, message, tone }]);
+    setTimeout(() => setToasts((list) => list.filter((t) => t.id !== id)), tone === 'error' ? 8000 : 4000);
+  }, []);
+  return { toasts, notify };
+}
+
+function HistoryMenu({ draft, notify }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState(null);
+
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (next) {
+      setItems(null);
+      try {
+        setItems((await api.history()).items);
+      } catch (error) {
+        notify(error.message, 'error');
+        setOpen(false);
+      }
+    }
+  };
+
+  const restore = async (item) => {
+    if (!window.confirm(`Replace the current draft with the version published ${formatDate(item.publishedAt)}? Publish afterwards to make it live.`)) return;
+    try {
+      await draft.restore(item.key);
+      notify('Earlier version loaded into the draft — publish to make it live');
+      setOpen(false);
+    } catch (error) {
+      notify(error.message, 'error');
+    }
+  };
+
+  return (
+    <div className="adm-history">
+      <button type="button" className="adm-btn adm-btn--ghost" aria-expanded={open} onClick={toggle}>
+        History
+      </button>
+      {open && (
+        <div className="adm-popover" role="menu">
+          {!items ? (
+            <p>Loading…</p>
+          ) : items.length === 0 ? (
+            <p>Nothing published yet.</p>
+          ) : (
+            items.map((item) => (
+              <button key={item.key} type="button" role="menuitem" onClick={() => restore(item)}>
+                Published {formatDate(item.publishedAt)}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AdminPage() {
+  const draft = useDraft();
+  const { toasts, notify } = useToasts();
+  const [params, setParams] = useSearchParams();
+  const [email, setEmail] = useState(null);
+  const [publishing, setPublishing] = useState(false);
+  const [lastBuild, setLastBuild] = useState(null);
+  const tab = TABS.find((t) => t.id === params.get('tab')) ?? TABS[0];
+
+  const [queue] = useState(createUploadQueue);
+  useEffect(() => () => queue.destroy(), [queue]);
+  // Keep the queue's view of the library current without recreating it.
+  const photos = draft.content?.photos;
+  const { update } = draft;
+  useEffect(() => {
+    queue.setHandlers({
+      hasPhoto: (id) => Boolean(photos?.[id]),
+      onReady: (photo) =>
+        update((c) => {
+          c.photos[photo.id] ??= photo;
+        }),
+    });
+  }, [queue, photos, update]);
+
+  useEffect(() => {
+    document.title = `Dashboard | ${site.name}`;
+    api.session().then(
+      (s) => setEmail(s.email),
+      () => {},
+    );
+  }, []);
+
+  const publish = async () => {
+    if (queue.busy && !window.confirm('Some photos are still uploading. Publish anyway? They can be added in the next publish.')) return;
+    setPublishing(true);
+    try {
+      const result = await draft.publish();
+      setLastBuild(result.build);
+      notify(
+        result.build.triggered
+          ? 'Published! The website updates in about 2 minutes.'
+          : `Saved as published, but the site was not rebuilt: ${result.build.message}`,
+        result.build.triggered ? 'success' : 'error',
+      );
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const context = useMemo(() => ({ draft, queue, notify }), [draft, queue, notify]);
+
+  if (!draft.content) {
+    return (
+      <div className="adm adm-center">
+        {draft.status === 'failed' ? (
+          <div className="adm-card">
+            <h1>Couldn’t open the dashboard</h1>
+            <p>{draft.error}</p>
+            <button type="button" className="adm-btn adm-btn--primary" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+        ) : (
+          <p className="adm-loading">Loading dashboard…</p>
+        )}
+      </div>
+    );
+  }
+
+  const canPublish = draft.unpublished && !publishing && draft.status === 'saved';
+
+  return (
+    <AdminContext.Provider value={context}>
+      <div className="adm">
+        <header className="adm-top">
+          <div className="adm-brand">
+            <a href="/" target="_blank" rel="noreferrer" title="Open the website">
+              {site.name}
+            </a>
+            <span>Dashboard</span>
+          </div>
+          <div className="adm-publish">
+            <span className={cx('adm-status', `is-${draft.status}`)} role="status">
+              {STATUS[draft.status]}
+              {draft.status === 'saved' && (draft.unpublished ? ' · not live yet' : draft.publishedAt ? ` · live since ${formatDate(draft.publishedAt)}` : '')}
+            </span>
+            <HistoryMenu draft={draft} notify={notify} />
+            <button type="button" className="adm-btn adm-btn--primary" disabled={!canPublish} onClick={publish}>
+              {publishing ? 'Publishing…' : 'Publish'}
+            </button>
+          </div>
+        </header>
+
+        {(draft.status === 'conflict' || draft.status === 'error') && (
+          <div className="adm-banner" role="alert">
+            <span>{draft.error}</span>
+            {draft.status === 'conflict' ? (
+              <button type="button" className="adm-btn" onClick={() => draft.reload()}>
+                Load latest
+              </button>
+            ) : (
+              <button type="button" className="adm-btn" onClick={() => draft.save().catch(() => {})}>
+                Try again
+              </button>
+            )}
+          </div>
+        )}
+        {lastBuild?.triggered && (
+          <div className="adm-banner adm-banner--ok">
+            <span>Publishing — the website will show your changes in about 2 minutes. Refresh it then.</span>
+            <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setLastBuild(null)}>
+              OK
+            </button>
+          </div>
+        )}
+
+        <nav className="adm-tabs" aria-label="Dashboard sections">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={cx(t.id === tab.id && 'is-active')}
+              aria-current={t.id === tab.id ? 'page' : undefined}
+              onClick={() => setParams(t.id === TABS[0].id ? {} : { tab: t.id }, { replace: true })}
+            >
+              {t.label}
+            </button>
+          ))}
+        </nav>
+
+        <main className="adm-main">
+          <tab.Component />
+        </main>
+
+        <footer className="adm-foot">
+          {email && <span>Signed in as {email}</span>}
+          <a href="/cdn-cgi/access/logout">Sign out</a>
+        </footer>
+
+        <div className="adm-toasts" aria-live="polite">
+          {toasts.map((t) => (
+            <div key={t.id} className={cx('adm-toast', `is-${t.tone}`)}>
+              {t.message}
+            </div>
+          ))}
+        </div>
+      </div>
+    </AdminContext.Provider>
+  );
+}

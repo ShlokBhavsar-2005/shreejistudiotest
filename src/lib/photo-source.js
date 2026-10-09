@@ -7,11 +7,16 @@
  *   unsplash('1519741497674-611481863552', { alt, ratio: 3 / 2 })
  *     → a remote placeholder served at the right size by Unsplash's CDN.
  *
+ *   cmsPhoto(photo, base, focus)
+ *     → a photo uploaded through the dashboard (see src/cms), already optimized
+ *       and stored under `base` (the public photo bucket).
+ *
  * Swapping a placeholder for a real photo is a one-line change from
- * `unsplash(...)` to `local(...)`; every component renders both the same way.
+ * `unsplash(...)` to `local(...)`; every component renders all three the same way.
  *
  * Pure functions only — also imported at build time for SEO/sitemaps.
  */
+import { FALLBACK_WIDTH, FORMATS } from '../cms/schema.js';
 
 /** @param {string} key path relative to the /photos folder */
 export function local(key, meta = {}) {
@@ -26,6 +31,34 @@ export function local(key, meta = {}) {
 export function unsplash(id, { ratio = 3 / 2, ...meta } = {}) {
   return { type: 'unsplash', id, ratio, ...meta };
 }
+
+/**
+ * @param {object} photo  a library entry from the published content (src/cms/schema.js)
+ * @param {string} base   URL of the photo folder, e.g. https://photos.example.com/p
+ * @param {[number, number]} [focus] point (in %) kept in view when the photo is cropped
+ */
+export function cmsPhoto(photo, base, focus) {
+  return {
+    type: 'cms',
+    id: photo.id,
+    base,
+    alt: photo.alt || photo.caption || '',
+    caption: photo.caption,
+    width: photo.width,
+    height: photo.height,
+    color: photo.color,
+    lqip: photo.lqip,
+    widths: photo.widths,
+    focus: focus && (focus[0] !== 50 || focus[1] !== 50) ? focus : undefined,
+  };
+}
+
+/** URL of a dashboard photo's JPEG fallback (also used for social previews and sitemaps). */
+export const cmsFallbackUrl = (photo) => `${photo.base}/${photo.id}/fallback.jpg`;
+export const cmsFallbackSize = (photo) => {
+  const width = Math.min(FALLBACK_WIDTH, photo.width);
+  return { width, height: Math.round((photo.height * width) / photo.width) };
+};
 
 export const UNSPLASH_WIDTHS = [480, 800, 1200, 1600, 2048];
 
@@ -62,6 +95,21 @@ export function resolvePhoto(photo, manifest = {}) {
       sources: entry.sources,
       placeholder: entry.placeholder,
       color: entry.color,
+    };
+  }
+
+  if (photo.type === 'cms') {
+    return {
+      width: photo.width,
+      height: photo.height,
+      src: cmsFallbackUrl(photo),
+      srcSet: undefined,
+      sources: FORMATS.map((format) => ({
+        type: `image/${format}`,
+        srcset: photo.widths.map((w) => `${photo.base}/${photo.id}/${w}.${format} ${w}w`).join(', '),
+      })),
+      placeholder: photo.lqip ?? null,
+      color: photo.color ?? null,
     };
   }
 

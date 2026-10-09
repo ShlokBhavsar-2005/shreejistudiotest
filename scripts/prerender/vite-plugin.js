@@ -15,6 +15,7 @@ const PAGE_MODULES = {
   category: 'src/pages/CategoryPage.jsx',
   service: 'src/pages/ServicePage.jsx',
   notFound: 'src/pages/NotFoundPage.jsx',
+  admin: 'src/admin/AdminPage.jsx',
 };
 
 const FONT_PRELOADS = [
@@ -29,7 +30,7 @@ const escapeAttr = (value) =>
 const escapeXml = escapeAttr;
 
 const pageForRoute = (route) =>
-  route === '/' ? 'home' : route.startsWith('/portfolio/') ? 'category' : route.startsWith('/services/') ? 'service' : 'notFound';
+  route === '/admin' ? 'admin' : route === '/' ? 'home' : route.startsWith('/portfolio/') ? 'category' : route.startsWith('/services/') ? 'service' : 'notFound';
 
 const renderTag = ({ tag, attrs }) =>
   `<${tag} ${Object.entries(attrs)
@@ -131,6 +132,8 @@ export default function prerenderPlugin({ getPhotoManifest }) {
         await fs.writeFile(path.join(outDir, file), renderPage(route));
       }
       await fs.writeFile(path.join(outDir, '404.html'), renderPage('/404'));
+      // The dashboard (behind Cloudflare Access): noindex, not in the sitemap.
+      await fs.writeFile(path.join(outDir, 'admin.html'), renderPage('/admin'));
 
       // Sitemap with image entries (helps photos surface in image search).
       const today = new Date().toISOString().slice(0, 10);
@@ -149,9 +152,9 @@ export default function prerenderPlugin({ getPhotoManifest }) {
         path.join(outDir, 'sitemap.xml'),
         `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>\n`,
       );
-      await fs.writeFile(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);
+      await fs.writeFile(path.join(outDir, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${site.url}/sitemap.xml\n`);
 
-      config.logger.info(`[prerender] ${routes.length} routes + 404.html, sitemap.xml, robots.txt`, { timestamp: true });
+      config.logger.info(`[prerender] ${routes.length} routes + 404.html, admin.html, sitemap.xml, robots.txt`, { timestamp: true });
     },
   };
 }

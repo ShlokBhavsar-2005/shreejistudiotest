@@ -5,7 +5,11 @@ export const pages = {
   category: () => import('../pages/CategoryPage.jsx'),
   service: () => import('../pages/ServicePage.jsx'),
   notFound: () => import('../pages/NotFoundPage.jsx'),
+  admin: () => import('../admin/AdminPage.jsx'),
 };
+
+// Pages visitors may open next (the dashboard is not one of them).
+const PUBLIC_PAGES = ['home', 'category', 'service', 'notFound'];
 
 export const lazyPage = (name) => async () => ({ Component: (await pages[name]()).default });
 
@@ -20,7 +24,7 @@ export function prefetchPage(name) {
  * small, and having them in hand means later clicks never wait on the network.
  */
 export function prefetchAllPages() {
-  const run = () => Object.keys(pages).forEach(prefetchPage);
+  const run = () => PUBLIC_PAGES.forEach(prefetchPage);
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 4000 });
   else setTimeout(run, 2000);
 }

@@ -61,7 +61,9 @@ export default function CategoryPage() {
           {category.title} photographs
         </h2>
         <p className="gallery-intro">{category.description}</p>
-        <p className="gallery-count">{photos.length} photographs</p>
+        <p className="gallery-count">
+          {photos.length} {photos.length === 1 ? 'photograph' : 'photographs'}
+        </p>
         <div className="page-section-line" />
 
         <ul className="masonry" role="list">

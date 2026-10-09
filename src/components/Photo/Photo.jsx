@@ -73,6 +73,7 @@ export default function Photo({
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
           draggable={false}
+          style={photo.focus ? { objectPosition: `${photo.focus[0]}% ${photo.focus[1]}%` } : undefined}
           onLoad={(event) => {
             setLoadedSrc(src);
             onLoad?.(event);

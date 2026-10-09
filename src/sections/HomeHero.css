@@ -8,9 +8,24 @@
   background: #000;
 }
 
+/* The photo layer runs a few pixels past the bottom edge (clipped by the
+   section) and a solid strip caps the edge: a scaled, composited layer can
+   otherwise land a fraction of a device pixel short and show a hairline of
+   photo between the hero and the next section. */
 .home-hero-media {
   position: absolute;
-  inset: 0;
+  inset: 0 0 -4px;
+}
+
+.home-hero::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #000;
+  pointer-events: none;
 }
 
 .home-hero-media img {

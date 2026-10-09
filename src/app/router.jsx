@@ -4,6 +4,8 @@ import RouteError from './RouteError.jsx';
 import { lazyPage } from './routes.js';
 
 export const router = createBrowserRouter([
+  // The dashboard has its own full-screen layout (no site header, footer or intro).
+  { path: '/admin', lazy: lazyPage('admin'), ErrorBoundary: RouteError, HydrateFallback: () => null },
   {
     path: '/',
     Component: RootLayout,

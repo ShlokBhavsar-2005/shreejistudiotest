@@ -28,19 +28,53 @@ Requires Node 20.19+.
 
 ---
 
-## Before going live
+## Photo dashboard
 
-1. **Domain** — set `url` in [`src/config/site.js`](src/config/site.js). It drives canonical URLs, social previews and the sitemap.
-2. **Real photos** — see [Adding photos](#adding-photos). Every image is currently an Unsplash placeholder.
-3. **Portrait** — replace the About placeholder in [`src/content/about.js`](src/content/about.js).
-4. **Check the details** in `site.js` (phone, WhatsApp, email, Instagram, city) and in [`src/content/services.js`](src/content/services.js).
-5. When no Unsplash placeholders remain, delete the `preconnect` to `images.unsplash.com` in [`index.html`](index.html).
+Photos are managed at **https://chiragbhavsar.photography/admin** — no code
+changes needed. Sign in with an allowed email (a one-time code is emailed).
+
+- **Photos** — drop in full-resolution JPEG/PNG/WebP files. Each is optimized
+  in the browser (AVIF + WebP at 480–2400px, JPEG fallback, blurred preview,
+  dominant colour, metadata stripped) and uploaded. Edit captions and image
+  descriptions; unused photos can be deleted.
+- **Homepage** — hero photo and the circular gallery (order + which category each opens).
+- **Categories** — per category: cover (the card in Portfolio), header
+  background (the opened page) and gallery photos, in order.
+- **About & Services** — the portrait and each service page's header.
+
+Tap a chosen photo to set the point that stays in view when it is cropped.
+Edits save automatically as a draft; **Publish** makes them live (the site
+rebuilds in about 2 minutes). **History** restores an earlier publish. Any
+slot left empty keeps the default photo from `src/content`.
+
+**How it works.** The dashboard (`src/admin`) talks to a Cloudflare Worker
+(`src/worker`) behind Cloudflare Access. Optimized photos and
+`content/published.json` live in the public R2 bucket `shreeji-photos`
+(served at `photos.chiragbhavsar.photography`); the draft, publish history
+and full-size originals live in the private bucket `shreeji-private`.
+Publishing calls a Workers Builds deploy hook; the build downloads
+`published.json` and bakes it into every page (`scripts/cms`), so pages
+stay static and fast. The content format is defined in `src/cms/schema.js`.
+
+**Setup (one time):**
+1. Zero Trust → Access → Applications: a self-hosted app for
+   `chiragbhavsar.photography/admin` and `chiragbhavsar.photography/api/admin`,
+   allowing the admin emails. Put its *Application Audience (AUD) tag* in
+   `ACCESS_AUD` and the emails in `ADMIN_EMAILS` (`wrangler.jsonc`).
+2. Workers → Settings → Builds → Deploy Hooks: create one for `master`, then
+   `npx wrangler secret put DEPLOY_HOOK_URL` and paste it.
+
+**Local development:** `npm run dev` runs the dashboard API inside the dev
+server against simulated local buckets (`.wrangler/`), with sign-in skipped —
+try everything at http://localhost:3000/admin without touching the live site.
 
 ---
 
-## Adding photos
+## Adding photos in code
 
-1. Export photos as JPEG (sRGB, long edge 2560–4000 px) and put them in `photos/`, e.g. `photos/wedding/first-dance.jpg`.
+Normally photos go through the dashboard. A photo can also be bundled with the site:
+
+1. Put the JPEG in `photos/`, e.g. `photos/wedding/first-dance.jpg`.
 2. Reference them from a content file:
 
    ```js
@@ -59,14 +93,14 @@ Details: [`photos/README.md`](photos/README.md).
 Every image on the site goes through one component, `<Photo>`, which serves the
 right size via `srcset`/`sizes`, reserves its aspect ratio (no layout shift),
 lazy-loads below the fold, fades in over the placeholder and degrades gracefully
-if a file fails to load. Placeholders (`unsplash(...)`) and local photos
-(`local(...)`) render identically, so photos can be replaced one at a time.
+if a file fails to load. Placeholders (`unsplash(...)`), bundled photos
+(`local(...)`) and dashboard photos render identically.
 
 ---
 
 ## Editing content
 
-All text and data live in plain JS files — no component changes needed:
+Photos are chosen in the dashboard; text and defaults live in plain JS files:
 
 | File | Contents |
 |---|---|
@@ -89,9 +123,13 @@ photos/                    original photos (source of truth for imagery)
 public/                    favicons, manifest, hosting headers (_headers)
 scripts/
   photos/                  sharp pipeline + Vite plugin (virtual:photos manifest)
-  prerender/               post-build: per-route HTML <head>, sitemap, robots, 404
+  cms/                     loads published dashboard content at build; dev API server
+  prerender/               post-build: per-route HTML <head>, sitemap, robots, 404, admin
 src/
   main.jsx                 bootstrap, fonts, stale-deploy recovery
+  admin/                   the photo dashboard (/admin) and its in-browser image encoder
+  cms/                     content format, validation, merging published content over defaults
+  worker/                  Cloudflare Worker: dashboard API, Access login check
   app/                     router (lazy routes), persistent layout, error boundary
   config/ content/         site settings and page content (plain data)
   layout/                  header + mobile menu, footer, cursor glow, scroll progress
@@ -160,9 +198,12 @@ the page: if it can't run, the page is revealed automatically.
 `npm run build` produces a fully static `dist/` folder.
 
 - **Cloudflare Workers** (current host) — the Worker is connected to the GitHub
-  repo, so pushing to `master` deploys. `wrangler.jsonc` holds the settings
-  (it runs the build, serves `dist/`, returns `404.html` for unknown URLs) and
-  `.node-version` pins Node 22. Deploy by hand with `npx wrangler deploy`.
+  repo, so pushing to `master` deploys (as does Publish in the dashboard).
+  `wrangler.jsonc` holds the settings: domain, R2 buckets, the build, `dist/`
+  as static assets with `404.html` for unknown URLs, and the Worker for
+  `/api/*` only. `.node-version` pins Node 22. Deploy by hand with
+  `npx wrangler deploy`. On CI the build fails if the published content
+  can't be downloaded, so the live site is never rebuilt without its photos.
 - **Netlify / Cloudflare Pages** — build command `npm run build`, publish `dist`.
   `public/_headers` sets long-term caching for `/assets` and `/photos` plus
   security headers; unknown URLs get `404.html`.
