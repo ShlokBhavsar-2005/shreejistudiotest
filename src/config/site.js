@@ -20,7 +20,7 @@ export const site = {
   locale: 'en_IN',
   language: 'en',
 
-  foundedYear: 1999,
+  foundedYear: 1998,
   location: {
     city: 'Ahmedabad',
     region: 'Gujarat',
@@ -45,7 +45,7 @@ export const site = {
   stats: [
     { value: '25+', label: 'Years Experience' },
     { value: '2K+', label: 'Projects Done' },
-    { value: '98%', label: 'Client Satisfaction' },
+    { value: '1998', label: 'Serving Since' },
   ],
 };
 
