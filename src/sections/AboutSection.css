@@ -38,7 +38,9 @@
 .about-portrait {
   grid-area: portrait;
   position: relative;
-  width: min(100%, 420px, calc((100svh - 220px) * 4 / 5));
+  /* As tall as the window allows below the header (~72px) with ~20px to spare
+     above and below, never wider than its column. */
+  width: min(100%, 560px, calc((100svh - 112px) * 4 / 5));
   aspect-ratio: 4 / 5;
   justify-self: center;
   align-self: center;
@@ -145,4 +147,11 @@
 @media (max-width: 768px) {
   .about { padding-block: 50px; }
   .about .section-title { white-space: nowrap; }
+
+  /* Smaller photo: a single-device-pixel hairline, fainter and nearer the edge. */
+  .about-frame {
+    inset: 10px;
+    border-width: 0.34px;
+    border-color: rgba(255, 255, 255, 0.12);
+  }
 }
