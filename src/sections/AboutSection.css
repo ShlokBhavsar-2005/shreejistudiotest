@@ -32,17 +32,26 @@
 
 .about-head { grid-area: head; }
 
-/* Portrait shape (the photo's own 4:5) at every size, so nothing is cropped away. */
+/* Portrait shape (the photo's own 4:5) at every size, so nothing is cropped away.
+   On wide screens it is also capped by the window height, so the whole photo
+   fits on screen without scrolling (phones/tablets: see the media queries). */
 .about-portrait {
   grid-area: portrait;
   position: relative;
-  width: 100%;
-  max-width: 520px;
+  width: min(100%, 420px, calc((100svh - 220px) * 4 / 5));
   aspect-ratio: 4 / 5;
   justify-self: center;
   align-self: center;
   overflow: hidden;
   background: linear-gradient(135deg, #0e0e0e, #1a1a1a);
+}
+
+/* Hairline frame: half a pixel on high-density screens (browsers draw at least 1px elsewhere). */
+.about-frame {
+  position: absolute;
+  inset: 20px;
+  border: 0.5px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
 }
 
 .about-body {
@@ -99,6 +108,7 @@
   }
 
   .about-portrait {
+    width: 100%;
     min-height: 0;
     aspect-ratio: 4 / 5;
     align-self: start;
