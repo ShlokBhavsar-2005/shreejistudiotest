@@ -8,7 +8,7 @@
 export const site = {
   name: 'Shreeji Studio',
   photographer: 'Chirag Bhavsar',
-  tagline: 'Capturing Moments. Creating Timeless Stories.',
+  tagline: 'Capturing Moments to Create Memories',
   description:
     'Shreeji Studio — wedding, interior, product and event photography by Chirag Bhavsar. Over 25 years of crafting timeless images in Ahmedabad, Gujarat.',
 

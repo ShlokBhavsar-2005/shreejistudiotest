@@ -74,10 +74,10 @@ export default function FeaturedSection() {
 
       <div className="featured-caption container">
         <h1 id="featured-heading">
-          <span className="featured-eyebrow">
-            {site.name} · Photography in {site.location.city}
-          </span>
           <span className="featured-title">{site.tagline}</span>
+          <span className="featured-eyebrow">
+            {site.name} · Based in {site.location.city}
+          </span>
         </h1>
         <Link
           to={{ pathname: '/', hash: '#portfolio' }}
@@ -85,7 +85,7 @@ export default function FeaturedSection() {
           onClick={(event) => scrollToSection('portfolio') && event.preventDefault()}
           onPointerEnter={() => prefetchPage('category')}
         >
-          Explore the portfolio <ArrowRightIcon />
+          Explore full portfolio <ArrowRightIcon />
         </Link>
       </div>
     </section>

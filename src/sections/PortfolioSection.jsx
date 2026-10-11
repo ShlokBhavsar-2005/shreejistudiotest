@@ -11,6 +11,7 @@ export default function PortfolioSection() {
   return (
     <section id="portfolio" className="portfolio container" aria-labelledby="portfolio-title">
       <Reveal className="portfolio-header">
+        <p className="section-label">The Art</p>
         <h2 id="portfolio-title" className="section-title">
           Full Portfolio
         </h2>
