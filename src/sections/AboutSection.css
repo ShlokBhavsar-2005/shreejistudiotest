@@ -32,20 +32,17 @@
 
 .about-head { grid-area: head; }
 
+/* Portrait shape (the photo's own 4:5) at every size, so nothing is cropped away. */
 .about-portrait {
   grid-area: portrait;
   position: relative;
-  min-height: 500px;
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 4 / 5;
+  justify-self: center;
   align-self: center;
   overflow: hidden;
   background: linear-gradient(135deg, #0e0e0e, #1a1a1a);
-}
-
-.about-frame {
-  position: absolute;
-  inset: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  pointer-events: none;
 }
 
 .about-body {

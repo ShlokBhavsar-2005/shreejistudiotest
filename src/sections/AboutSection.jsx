@@ -17,9 +17,7 @@ export default function AboutSection() {
         </Reveal>
 
         <Reveal className="about-portrait" delay={240}>
-          <Photo photo={about.portrait} fill sizes="(max-width: 768px) 65vw, (max-width: 1024px) 60vw, 45vw" />
-          <span className="about-frame" aria-hidden="true" />
-        </Reveal>
+          <Photo photo={about.portrait} fill sizes="(max-width: 768px) 65vw, (max-width: 1024px) 60vw, 45vw" />        </Reveal>
 
         <Reveal as="p" className="about-body" delay={240}>
           {about.bio}
