@@ -1,10 +1,11 @@
 import { slotPhoto } from '../cms/apply.js';
-import { unsplash } from '../lib/photo-source.js';
+import { local } from '../lib/photo-source.js';
 import published from './published.js';
 
-export const defaultPortrait = unsplash('1516035069371-29a1b244cc32', {
-  ratio: 4 / 5,
-  alt: 'A camera and lenses on a dark table',
+// Keep his face in view when the frame is cropped to the text height on desktop.
+export const defaultPortrait = local('about/chirag-portrait.jpg', {
+  alt: 'Black and white portrait of Chirag Bhavsar holding a Canon camera',
+  focus: [50, 38],
 });
 
 export const about = {
