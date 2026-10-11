@@ -15,9 +15,7 @@ export default function PortfolioSection() {
         <h2 id="portfolio-title" className="section-title">
           Full Portfolio
         </h2>
-        <div className="section-line" />
-        <p className="section-intro">Every frame is a carefully crafted story. Select a category to explore.</p>
-      </Reveal>
+        <div className="section-line" />      </Reveal>
 
       <ul className="category-grid" role="list" style={{ '--cards': categories.length }}>
         {categories.map((category, i) => (

@@ -13,7 +13,8 @@ const SHOOT_TYPES = [
   'Something else',
 ];
 
-const EMPTY = { name: '', phone: '', service: '', message: '' };
+// No phone field: the reply goes to the WhatsApp number the message is sent from.
+const EMPTY = { name: '', service: '', message: '' };
 
 export default function ContactSection() {
   const id = useId();
@@ -70,9 +71,9 @@ export default function ContactSection() {
             Shoot
           </h2>
           <div className="section-line" />
-          <p className="section-intro">
-            Ready to create something extraordinary? Tell us about your vision and we’ll reply on WhatsApp to plan a
-            photography experience that exceeds every expectation.
+          <p className="contact-alt">
+            Prefer to talk? Call <a href={`tel:${site.contact.phone}`}>{site.contact.phoneDisplay}</a> or email{' '}
+            <a href={`mailto:${site.contact.email}`}>{site.contact.email}</a>
           </p>
         </Reveal>
 
@@ -86,17 +87,6 @@ export default function ContactSection() {
               <span className="form-line" />
             </div>
             {error('name')}
-          </div>
-
-          <div className="form-group">
-            <label className="sr-only" htmlFor={`${id}-phone`}>
-              Phone number (optional)
-            </label>
-            <div className="form-control">
-              <input type="tel" placeholder="Phone Number (optional)" autoComplete="tel" inputMode="tel" {...field('phone')} />
-              <span className="form-line" />
-            </div>
-            {error('phone')}
           </div>
 
           <div className="form-group">
@@ -141,11 +131,6 @@ export default function ContactSection() {
                 .
               </>
             )}
-          </p>
-
-          <p className="contact-alt">
-            Prefer to talk? Call <a href={`tel:${site.contact.phone}`}>{site.contact.phoneDisplay}</a> or email{' '}
-            <a href={`mailto:${site.contact.email}`}>{site.contact.email}</a>
           </p>
         </Reveal>
       </div>
