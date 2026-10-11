@@ -6,7 +6,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding: 28px 60px;
+  /* Laptop/desktop: half the original breathing room above and below the logo (was 28px / 18px). */
+  padding: 14px 60px;
   transition:
     background-color 0.5s ease,
     padding 0.4s ease,
@@ -18,7 +19,7 @@
 /* Near-opaque instead of a backdrop blur: blurring the moving WebGL gallery
    behind the header every frame was a major cost while scrolling. */
 .site-header.is-scrolled {
-  padding-block: 18px;
+  padding-block: 9px;
   background: rgba(0, 0, 0, 0.94);
   border-bottom-color: rgba(255, 255, 255, 0.05);
 }
