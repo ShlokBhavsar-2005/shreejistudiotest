@@ -5,8 +5,6 @@
 export const services = [
   {
     title: 'Weddings & Pre-Wedding',
-    description:
-      'From the first pre-wedding shoot to the last dance at the reception, every ritual and every emotion of your celebration.',
     // The ceremonies listed under the wedding card.
     functions: ['Pre-Wedding', 'Sagai', 'Haldi', 'Mehendi', 'Sangeet & Garba', 'Wedding Ceremony', 'Reception'],
     more: 'and every celebration in between',

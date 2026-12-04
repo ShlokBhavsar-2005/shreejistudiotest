@@ -30,7 +30,7 @@ export default function ServicesSection() {
         {services.map((service, i) => (
           <Reveal as="li" key={service.title} className="service-card" delay={(i % 3) * 110}>
             <h3 className="service-name">{service.title}</h3>
-            <p className="service-desc">{service.description}</p>
+            {service.description && <p className="service-desc">{service.description}</p>}
             {service.functions && (
               <p className="service-functions">
                 {service.functions.join(' · ')}
