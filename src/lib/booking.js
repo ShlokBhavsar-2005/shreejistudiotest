@@ -13,10 +13,10 @@ export function validateBooking({ name = '', phone = '', message = '' }) {
   return errors;
 }
 
-/** The WhatsApp message sent when a visitor submits the booking form. */
+/** The WhatsApp message sent when a visitor submits the enquiry form. */
 export function bookingMessage({ name = '', phone = '', service = '', message = '' }) {
   return [
-    `Hi ${site.name}! I'd like to book a shoot.`,
+    `Hi ${site.name}! I'd like to enquire about a shoot.`,
     '',
     `Name: ${name.trim()}`,
     phone.trim() && `Phone: ${phone.trim()}`,

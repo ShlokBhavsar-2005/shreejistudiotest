@@ -3,13 +3,12 @@
 export const pages = {
   home: () => import('../pages/HomePage.jsx'),
   category: () => import('../pages/CategoryPage.jsx'),
-  service: () => import('../pages/ServicePage.jsx'),
   notFound: () => import('../pages/NotFoundPage.jsx'),
   admin: () => import('../admin/AdminPage.jsx'),
 };
 
 // Pages visitors may open next (the dashboard is not one of them).
-const PUBLIC_PAGES = ['home', 'category', 'service', 'notFound'];
+const PUBLIC_PAGES = ['home', 'category', 'notFound'];
 
 export const lazyPage = (name) => async () => ({ Component: (await pages[name]()).default });
 

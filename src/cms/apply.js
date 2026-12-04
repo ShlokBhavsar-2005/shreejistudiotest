@@ -26,11 +26,6 @@ export function applyCategory(category, published) {
   };
 }
 
-export function applyService(service, published) {
-  const hero = slotPhoto(published, published?.content?.services?.[service.slug]?.hero);
-  return hero ? { ...service, hero } : service;
-}
-
 /** The circular gallery's photos, or null to keep the default selection. */
 export function publishedFeatured(published) {
   const items = (published?.content?.featured ?? []).map((item) => slotPhoto(published, item.photo)).filter(Boolean);

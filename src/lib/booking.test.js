@@ -18,7 +18,7 @@ describe('validateBooking', () => {
 describe('bookingMessage', () => {
   it('includes only the details that were filled in', () => {
     expect(bookingMessage({ name: ' Asha ', message: 'Engagement shoot', phone: '' })).toBe(
-      "Hi Shreeji Studio! I'd like to book a shoot.\n\nName: Asha\n\nEngagement shoot",
+      "Hi Shreeji Studio! I'd like to enquire about a shoot.\n\nName: Asha\n\nEngagement shoot",
     );
     expect(bookingMessage({ name: 'Asha', phone: '99999 00000', service: 'Product Shoots', message: 'Hi' })).toContain(
       'Phone: 99999 00000\nShoot type: Product Shoots',

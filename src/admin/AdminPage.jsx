@@ -17,7 +17,7 @@ const TABS = [
   { id: 'photos', label: 'Photos', Component: LibrarySection },
   { id: 'home', label: 'Homepage', Component: HomeSection },
   { id: 'categories', label: 'Categories', Component: CategoriesSection },
-  { id: 'more', label: 'About & Services', Component: OtherSection },
+  { id: 'more', label: 'About', Component: OtherSection },
 ];
 
 const STATUS = {

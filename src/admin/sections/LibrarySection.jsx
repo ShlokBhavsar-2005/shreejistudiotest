@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import Photo from '../../components/Photo/Photo.jsx';
 import { GENERAL_ALBUM, photoUsage, removePhoto } from '../../cms/schema.js';
 import { getCategory } from '../../content/portfolio.js';
-import { getService } from '../../content/services.js';
 import { ALBUMS, albumLabel, albumOf, cx, libraryPhoto, useAdmin } from '../AdminContext.js';
 import UploadButton from '../components/UploadButton.jsx';
 import { PendingTiles } from '../components/UploadProgress.jsx';
@@ -21,7 +20,6 @@ const STATUS_TEXT = {
 
 const labels = {
   categoryTitle: (slug) => getCategory(slug)?.title ?? slug,
-  serviceTitle: (slug) => getService(slug)?.title ?? slug,
 };
 
 /** Confirms, then removes photos from the library and every place they appear. */

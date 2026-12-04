@@ -7,7 +7,6 @@ import Photo from '../components/Photo/Photo.jsx';
 import Reveal from '../components/Reveal.jsx';
 import { whatsappUrl } from '../config/site.js';
 import { categories, getCategory } from '../content/portfolio.js';
-import { getService } from '../content/services.js';
 import NotFoundPage from './NotFoundPage.jsx';
 import './Pages.css';
 
@@ -45,7 +44,6 @@ export default function CategoryPage() {
   const position = categories.indexOf(category);
   const previous = categories[(position - 1 + categories.length) % categories.length];
   const next = categories[(position + 1) % categories.length];
-  const service = category.service ? getService(category.service) : null;
 
   return (
     // Keyed by slug so moving between categories replays the entrance animations.
@@ -105,11 +103,6 @@ export default function CategoryPage() {
           >
             <WhatsAppIcon /> Enquire on WhatsApp
           </a>
-          {service && (
-            <Link className="btn" to={`/services/${service.slug}`}>
-              {service.title} details
-            </Link>
-          )}
         </div>
       </Reveal>
 

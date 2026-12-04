@@ -9,7 +9,6 @@
 import { absoluteUrl, site } from '../config/site.js';
 import { home } from '../content/home.js';
 import { categories, featured, getCategory } from '../content/portfolio.js';
-import { getService, services } from '../content/services.js';
 import { cmsFallbackSize, cmsFallbackUrl, unsplashUrl } from './photo-source.js';
 
 const SHARE_WIDTH = 1200;
@@ -59,7 +58,6 @@ export function getRoutes() {
   return [
     '/',
     ...categories.map((c) => `/portfolio/${c.slug}`),
-    ...services.map((s) => `/services/${s.slug}`),
   ];
 }
 
@@ -157,34 +155,6 @@ export function buildRouteMeta(pathname, manifest = {}) {
             image: category.photos.slice(0, 6).map(resolveImageUrl).filter(Boolean),
           },
           breadcrumbs([['Home', '/'], ['Portfolio', '/#portfolio'], [category.title, path]]),
-        ],
-      };
-    }
-  }
-
-  if (segments[0] === 'services' && segments.length === 2) {
-    const service = getService(segments[1]);
-    if (service) {
-      const image = resolveImage(service.hero);
-      return {
-        ...base,
-        title: `${service.title} in ${site.location.city} | ${site.name}`,
-        description: service.summary,
-        image,
-        preloadPhoto: service.hero,
-        jsonLd: [
-          {
-            '@context': 'https://schema.org',
-            '@type': 'Service',
-            name: service.title,
-            serviceType: service.title,
-            description: service.intro,
-            url: absoluteUrl(path),
-            image: image?.url,
-            provider: { '@id': BUSINESS_ID },
-            areaServed: { '@type': 'State', name: site.location.region },
-          },
-          breadcrumbs([['Home', '/'], ['Services', '/#services'], [service.title, path]]),
         ],
       };
     }

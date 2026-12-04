@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { site } from '../config/site.js';
 import { categories, featured } from '../content/portfolio.js';
-import { services } from '../content/services.js';
 import { local } from './photo-source.js';
 import { buildRouteMeta, createShareImageResolver, getRoutes, metaTags } from './seo.js';
 
@@ -22,14 +21,8 @@ describe('buildRouteMeta', () => {
     expect(meta.preloadPhoto).toBe(categories[0].hero);
   });
 
-  it('describes services', () => {
-    const meta = buildRouteMeta('/services/product-shoots');
-    expect(meta.title).toContain('Product Shoots');
-    expect(meta.jsonLd[0]).toMatchObject({ '@type': 'Service', provider: { '@id': `${site.url}/#business` } });
-  });
-
   it('marks unknown pages noindex without a canonical', () => {
-    for (const path of ['/nope', '/portfolio/unknown', '/services/x/y']) {
+    for (const path of ['/nope', '/portfolio/unknown', '/services/wedding-photography']) {
       const meta = buildRouteMeta(path);
       expect(meta.robots).toBe('noindex, follow');
       expect(meta.canonical).toBeNull();
@@ -51,26 +44,20 @@ describe('buildRouteMeta', () => {
 
 describe('content', () => {
   it('lists every page in getRoutes()', () => {
-    expect(getRoutes()).toHaveLength(1 + categories.length + services.length);
+    expect(getRoutes()).toHaveLength(1 + categories.length);
   });
 
   it('has unique slugs', () => {
-    const slugs = [...categories, ...services].map((item) => item.slug);
+    const slugs = categories.map((item) => item.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
   });
 
   it('gives every photo alt text', () => {
-    const photos = categories.flatMap((c) => [c.cover, c.hero, ...c.photos]).concat(services.map((s) => s.hero));
+    const photos = categories.flatMap((c) => [c.cover, c.hero, ...c.photos]);
     for (const photo of photos) expect(photo.alt?.trim().length).toBeGreaterThan(3);
   });
 
-  it('links services and categories to entries that exist', () => {
-    for (const service of services.filter((s) => s.category)) {
-      expect(categories.some((c) => c.slug === service.category)).toBe(true);
-    }
-    for (const category of categories.filter((c) => c.service)) {
-      expect(services.some((s) => s.slug === category.service)).toBe(true);
-    }
+  it('gives featured photos alt text', () => {
     for (const item of featured) expect(item.photo?.alt?.length).toBeGreaterThan(3);
   });
 

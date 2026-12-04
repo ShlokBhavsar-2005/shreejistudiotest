@@ -2,16 +2,11 @@ import { useId, useRef, useState } from 'react';
 import { WhatsAppIcon } from '../components/Icons.jsx';
 import Reveal from '../components/Reveal.jsx';
 import { site, whatsappUrl } from '../config/site.js';
-import { categories } from '../content/portfolio.js';
 import { services } from '../content/services.js';
 import { bookingMessage, validateBooking } from '../lib/booking.js';
 import './ContactSection.css';
 
-const SHOOT_TYPES = [
-  ...services.map((s) => s.title),
-  ...categories.filter((c) => !c.service).map((c) => `${c.title} Photography`),
-  'Something else',
-];
+const SHOOT_TYPES = [...services.map((s) => s.title), 'Something else'];
 
 // No phone field: the reply goes to the WhatsApp number the message is sent from.
 const EMPTY = { name: '', service: '', message: '' };
@@ -66,9 +61,9 @@ export default function ContactSection() {
         <Reveal className="contact-header">
           <p className="section-label">Get In Touch</p>
           <h2 id="contact-title" className="section-title">
-            Book Your
+            Make an
             <br />
-            Shoot
+            Enquiry
           </h2>
           <div className="section-line" />
           <p className="contact-alt">
@@ -111,14 +106,14 @@ export default function ContactSection() {
               About your project
             </label>
             <div className="form-control">
-              <textarea placeholder="Tell us about your project…" rows={4} required {...field('message')} />
+              <textarea placeholder="Tell us about the occasion, date & venue…" rows={4} required {...field('message')} />
               <span className="form-line" />
             </div>
             {error('message')}
           </div>
 
           <button type="submit" className="btn btn--block contact-submit">
-            <WhatsAppIcon /> Book Your Shoot
+            <WhatsAppIcon /> Send Enquiry
           </button>
 
           <p className="contact-status" role="status">

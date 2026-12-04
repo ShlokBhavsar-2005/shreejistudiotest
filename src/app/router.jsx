@@ -19,7 +19,6 @@ export const router = createBrowserRouter([
         children: [
           { index: true, lazy: lazyPage('home') },
           { path: 'portfolio/:slug', lazy: lazyPage('category') },
-          { path: 'services/:slug', lazy: lazyPage('service') },
           { path: '*', lazy: lazyPage('notFound') },
         ],
       },

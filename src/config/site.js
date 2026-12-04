@@ -44,7 +44,7 @@ export const site = {
 
   stats: [
     { value: '25+', label: 'Years Experience' },
-    { value: '2K+', label: 'Projects Done' },
+    { value: '2000+', label: 'Projects Done' },
     { value: '1998', label: 'Serving Since' },
   ],
 };

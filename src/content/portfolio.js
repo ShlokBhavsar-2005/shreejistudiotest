@@ -29,7 +29,6 @@ export const defaultCategories = [
     tagline: 'Love Stories',
     description:
       'Candid, timeless wedding photography — ceremonies, receptions, bridal portraits and the quiet moments in between, captured by Chirag Bhavsar.',
-    service: 'wedding-photography',
     cover: unsplash('1519741497674-611481863552', { ratio: 3 / 4, alt: 'Bride holding a bouquet of white roses' }),
     hero: unsplash('1511285560929-80b456fea0bc', { ratio: 16 / 9, alt: 'Newly married couple celebrating with red balloons' }),
     photos: placeholders('Wedding', [
@@ -53,7 +52,6 @@ export const defaultCategories = [
     tagline: 'Spaces & Architecture',
     description:
       'Architectural and interior photography for homes, hotels and commercial spaces — balanced light, true colour and clean lines.',
-    service: 'interior-photography',
     cover: unsplash('1618221195710-dd6b41faaea6', { ratio: 3 / 4, alt: 'Modern living room with a sculptural sofa' }),
     hero: unsplash('1616486338812-3dadae4b4ace', { ratio: 16 / 9, alt: 'Contemporary interior with warm natural light' }),
     photos: placeholders('Interior', [
@@ -77,7 +75,6 @@ export const defaultCategories = [
     tagline: 'Commercial Shoots',
     description:
       'Product photography for e-commerce, catalogues and campaigns — precise lighting and styling that makes products sell.',
-    service: 'product-shoots',
     cover: unsplash('1523275335684-37898b6baf30', { ratio: 3 / 4, alt: 'Minimal white wristwatch on a grey backdrop' }),
     hero: unsplash('1523275335684-37898b6baf30', { ratio: 16 / 9, alt: 'Studio product shot of a wristwatch' }),
     photos: placeholders('Product', [
@@ -101,7 +98,6 @@ export const defaultCategories = [
     tagline: 'Moments & Celebrations',
     description:
       'Event photography for celebrations, launches, concerts and cultural shows — every highlight, documented beautifully.',
-    service: 'event-photography',
     cover: unsplash('1492684223066-81342ee5ff30', { ratio: 3 / 4, alt: 'Confetti falling over a crowd at a celebration' }),
     hero: unsplash('1540575467063-178a50c2df87', { ratio: 16 / 9, alt: 'Audience at a conference event' }),
     photos: placeholders('Event', [
