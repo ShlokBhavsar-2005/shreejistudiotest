@@ -6,10 +6,10 @@
   margin-bottom: 50px;
 }
 
-/* 4 columns; the wedding card spans two, so 7 services fill two even rows. */
+/* 3 columns: six services fill two even rows. */
 .services-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
 
@@ -26,10 +26,6 @@
     border-color 0.4s ease;
 }
 
-.service-card--wide {
-  grid-column: span 2;
-}
-
 .service-card:hover {
   border-color: rgba(255, 255, 255, 0.14);
   background: var(--color-surface-raised);
@@ -44,12 +40,19 @@
   color: var(--text-1);
 }
 
-.service-functions {
+.service-desc {
   margin-top: 14px;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  line-height: 1.85;
+  color: var(--text-2);
+}
+
+.service-functions {
+  margin-top: 12px;
+  font-size: 0.74rem;
   line-height: 1.9;
   letter-spacing: 0.04em;
-  color: var(--text-2);
+  color: var(--text-1);
 }
 
 .service-functions span {
@@ -93,6 +96,10 @@
   .services-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+@media (max-width: 640px) {
+  .services-grid { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 768px) {
   .services { padding-block: 50px; }
   .services-header { margin-bottom: 36px; }
@@ -103,8 +110,8 @@
     border-radius: 12px;
   }
   .service-name { font-size: 1.1rem; }
-  .service-functions { font-size: 0.74rem; }
-  .service-arrow-more { display: none; }
+  .service-desc,
+  .service-functions { font-size: 0.76rem; }
   .service-arrow {
     padding-top: 18px;
     font-size: 0.55rem;

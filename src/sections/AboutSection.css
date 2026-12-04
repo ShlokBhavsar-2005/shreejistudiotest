@@ -65,6 +65,10 @@
   color: var(--text-2);
 }
 
+.about-body p + p {
+  margin-top: 1.1em;
+}
+
 .about-stats {
   grid-area: stats;
   display: flex;

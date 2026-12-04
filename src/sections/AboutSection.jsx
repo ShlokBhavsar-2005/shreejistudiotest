@@ -20,8 +20,10 @@ export default function AboutSection() {
           <Photo photo={about.portrait} fill sizes="(max-width: 768px) 65vw, (max-width: 1024px) 60vw, 45vw" />
           <span className="about-frame" aria-hidden="true" />        </Reveal>
 
-        <Reveal as="p" className="about-body" delay={240}>
-          {about.bio}
+        <Reveal className="about-body" delay={240}>
+          {about.bio.map((paragraph) => (
+            <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+          ))}
         </Reveal>
 
         <Reveal as="dl" className="about-stats" delay={360}>

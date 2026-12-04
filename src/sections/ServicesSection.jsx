@@ -11,7 +11,7 @@ const toContact = (event) => {
 
 const enquire = (
   <a href="#contact" className="link-arrow service-arrow" onClick={toContact}>
-    Contact us<span className="service-arrow-more"> for details</span> <ArrowRightIcon />
+    Contact us for details <ArrowRightIcon />
   </a>
 );
 
@@ -28,13 +28,9 @@ export default function ServicesSection() {
 
       <ul className="services-grid" role="list">
         {services.map((service, i) => (
-          <Reveal
-            as="li"
-            key={service.title}
-            className={service.functions ? 'service-card service-card--wide' : 'service-card'}
-            delay={(i % 4) * 110}
-          >
+          <Reveal as="li" key={service.title} className="service-card" delay={(i % 3) * 110}>
             <h3 className="service-name">{service.title}</h3>
+            <p className="service-desc">{service.description}</p>
             {service.functions && (
               <p className="service-functions">
                 {service.functions.join(' · ')}
@@ -49,8 +45,8 @@ export default function ServicesSection() {
       <Reveal className="services-pricing">
         <p className="section-label">Pricing</p>
         <p className="services-pricing-text">
-          No two occasions are alike. Each one asks for its own hours, team and craft, so rather than a fixed price
-          list, we first listen to what you have in mind, then shape a quote around it.
+          No two occasions are alike. Each one calls for its own hours, team, equipment and creative approach, so
+          rather than a fixed price list, we first understand what you have in mind, then shape a quote around it.
         </p>
         <a href="#contact" className="btn" onClick={toContact}>
           Start an enquiry
