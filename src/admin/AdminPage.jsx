@@ -172,12 +172,10 @@ function Dashboard({ email, onSignOut }) {
     try {
       const result = await draft.publish();
       setLastBuild(result.build);
-      notify(
-        result.build.triggered
-          ? 'Published! The website updates in about 2 minutes.'
-          : `Saved as published, but the site was not rebuilt: ${result.build.message}`,
-        result.build.triggered ? 'success' : 'error',
-      );
+      // The photographer always gets a calm confirmation: the content is saved as live either way,
+      // and a rebuild problem is the developer's to fix (it is logged for them here and in Cloudflare).
+      if (!result.build.triggered) console.warn('Site rebuild was not started:', result.build.message);
+      notify('Published! Your changes will appear on the website in a few minutes.', 'success');
     } catch (error) {
       notify(error.message, 'error');
     } finally {

@@ -21,7 +21,8 @@ function readClipboard() {
 }
 
 try {
-  const url = readClipboard().trim().replace(/^["']|["']$/g, '');
+  // `npm run admin:deploy-hook -- <url>` also works; otherwise the clipboard is used.
+  const url = (process.argv[2] || readClipboard()).trim().replace(/^["']|["']$/g, '');
   if (!HOOK.test(url)) {
     throw new Error(
       'The clipboard does not hold a deploy hook URL.\n' +

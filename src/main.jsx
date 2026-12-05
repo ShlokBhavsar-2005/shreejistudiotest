@@ -9,12 +9,10 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router/dom';
 import { router } from './app/router.jsx';
 import { getIntroPhase, setIntroPhase } from './lib/intro.js';
-import { reloadForNewBuild } from './lib/reload.js';
 
-// After a deploy, an open tab may request chunks that no longer exist; reload to get the new build.
-window.addEventListener('vite:preloadError', (event) => {
-  if (reloadForNewBuild()) event.preventDefault();
-});
+// After a deploy, an open tab may request chunks that no longer exist. That is handled
+// where it matters (RouteError reloads once the visitor actually opens such a page);
+// a failed background prefetch must not reload the page they are reading.
 
 // Forget the saved scroll position for this page — so it opens at the top (or its
 // #hash target), matching native browser behaviour — on a fresh visit, and on any
