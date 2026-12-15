@@ -64,9 +64,10 @@ export default function CategoriesSection() {
 
         <PhotoListField
           label={`${category.title} gallery`}
-          hint="The photos on the category page, in this order. Upload new photos straight into it, or add ones already in the library. Drag or use the arrows to reorder."
+          hint="The photos on the category page, in this order. Upload from your computer (or drop files here), or add photos you uploaded elsewhere. Drag or use the arrows to reorder."
           album={slug}
           uploadTarget={{ gallery: slug }}
+          pickerLabel="Choose from uploaded photos"
           items={entry.photos.map((id) => ({ id }))}
           fallbackPhotos={entry.photos.length ? [] : category.photos}
           onChange={(next) =>
@@ -79,6 +80,10 @@ export default function CategoriesSection() {
               e.photos.push(...ids.filter((id) => !e.photos.includes(id)));
             })
           }
+          removeFrom={(c, ids) => {
+            const list = c.categories[slug];
+            list.photos = list.photos.filter((id) => !ids.includes(id));
+          }}
         />
       </div>
     </div>

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { applyCategory, publishedFeatured, slotPhoto } from './apply.js';
-import { emptyContent, photoFiles, removePhoto, usedPhotoIds, validateContent } from './schema.js';
+import { emptyContent, photoFiles, removePhoto, removePhotosFrom, usedPhotoIds, validateContent } from './schema.js';
 import { resolvePhoto } from '../lib/photo-source.js';
 
 const photo = (id, extra = {}) => ({
@@ -49,6 +49,20 @@ describe('validateContent', () => {
     const content = emptyContent();
     content.photos['../evil'] = photo('../evil');
     expect(() => validateContent(content)).toThrow(/Invalid photo id/);
+  });
+
+  it('deletes a photo removed from where it was uploaded, unless it is used elsewhere', () => {
+    const content = emptyContent();
+    const ids = ['own-photo-1', 'shared-photo-1', 'other-photo-1'];
+    ids.forEach((id) => (content.photos[id] = { id, album: id.startsWith('other') ? 'product' : 'wedding' }));
+    content.categories.wedding = { cover: null, hero: null, photos: [...ids] };
+    content.featured = [{ photo: 'shared-photo-1' }];
+    removePhotosFrom(content, ids, 'wedding', (c, gone) => {
+      c.categories.wedding.photos = c.categories.wedding.photos.filter((id) => !gone.includes(id));
+    });
+    expect(content.categories.wedding.photos).toEqual([]);
+    expect(Object.keys(content.photos)).toEqual(['shared-photo-1', 'other-photo-1']);
+    expect(content.featured).toEqual([{ photo: 'shared-photo-1' }]);
   });
 
   it('removes a photo from the library and every place it is used', () => {

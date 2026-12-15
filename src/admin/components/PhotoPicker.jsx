@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Photo from '../../components/Photo/Photo.jsx';
-import { GENERAL_ALBUM } from '../../cms/schema.js';
+import { GENERAL_ALBUM, removePhoto, usedPhotoIds } from '../../cms/schema.js';
 import { ALBUMS, albumOf, cx, libraryPhoto, useAdmin } from '../AdminContext.js';
 import { ACTIVE_STATUSES } from '../processing/uploadQueue.js';
 import { useUploadJobs } from '../useUploadJobs.js';
@@ -10,12 +10,13 @@ import { PendingTiles } from './UploadProgress.jsx';
 const ALL = 'all';
 
 /**
- * Modal library browser, opened on the album that fits where the photo goes
- * (a category's own album, General for the homepage…), with tabs to switch.
+ * Modal browser of every uploaded photo, opened on the album that fits where the photo goes
+ * (a category's own photos, Homepage & About…), with tabs to switch.
  * "All" groups photos under album headings. Single mode picks one photo;
- * multiple mode toggles a selection. New uploads go into the album shown.
+ * multiple mode toggles a selection. New uploads go into the album shown (unless
+ * `uploads` is off). Photos the site doesn't use can be deleted here.
  */
-export default function PhotoPicker({ open, title, album = ALL, multiple = false, exclude = [], onPick, onClose }) {
+export default function PhotoPicker({ open, title, album = ALL, multiple = false, uploads = true, exclude = [], onPick, onClose }) {
   const { draft } = useAdmin();
   const dialogRef = useRef(null);
   const [view, setView] = useState(album);
@@ -39,6 +40,7 @@ export default function PhotoPicker({ open, title, album = ALL, multiple = false
     return map;
   }, [all]);
 
+  const used = useMemo(() => usedPhotoIds(draft.content), [draft.content]);
   const q = query.trim().toLowerCase();
   const matches = all
     .filter((p) => view === ALL || albumOf(p) === view)
@@ -66,21 +68,32 @@ export default function PhotoPicker({ open, title, album = ALL, multiple = false
   };
 
   const tile = (p) => {
-    const used = exclude.includes(p.id);
+    const added = exclude.includes(p.id);
     const order = selected.indexOf(p.id);
     return (
-      <li key={p.id}>
+      <li key={p.id} className="adm-tile">
         <button
           type="button"
-          className={cx('adm-pick', order >= 0 && 'is-selected', used && 'is-used')}
+          className={cx('adm-pick', order >= 0 && 'is-selected', added && 'is-used')}
           onClick={() => choose(p.id)}
           aria-pressed={multiple ? order >= 0 : undefined}
           title={p.name}
         >
           <Photo photo={libraryPhoto(draft.content, p.id)} sizes="160px" fill />
           {order >= 0 && <span className="adm-pick-badge">{order + 1}</span>}
-          {used && order < 0 && <span className="adm-pick-note">Already added</span>}
+          {added && order < 0 && <span className="adm-pick-note">Already added</span>}
         </button>
+        {!used.has(p.id) && order < 0 && (
+          <button
+            type="button"
+            className="adm-tile-delete"
+            aria-label={`Delete ${p.name}`}
+            title="Not used on the site — delete"
+            onClick={() => window.confirm(`Delete “${p.name}”? It isn’t used anywhere on the site.`) && draft.update((c) => removePhoto(c, p.id))}
+          >
+            ✕
+          </button>
+        )}
       </li>
     );
   };
@@ -98,8 +111,8 @@ export default function PhotoPicker({ open, title, album = ALL, multiple = false
               ✕
             </button>
           </header>
-          <nav className="adm-albums adm-albums--picker" aria-label="Albums">
-            {[{ id: ALL, label: 'All' }, ...ALBUMS].map((a) => (
+          <nav className="adm-albums adm-albums--picker" aria-label="Where the photos are from">
+            {[{ id: ALL, label: 'All' }, ...ALBUMS.filter((a) => counts[a.id] || a.id === album)].map((a) => (
               <button key={a.id} type="button" aria-pressed={view === a.id} onClick={() => setView(a.id)}>
                 {a.label} <span className="adm-count">{counts[a.id] ?? 0}</span>
               </button>
@@ -109,12 +122,12 @@ export default function PhotoPicker({ open, title, album = ALL, multiple = false
             <input
               type="search"
               className="adm-input"
-              placeholder="Search by file name or caption"
+              placeholder="Search by file name"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Search photos"
             />
-            <UploadButton album={uploadAlbum} label={`Upload to ${uploadLabel}`} />
+            {uploads && <UploadButton album={uploadAlbum} label={`Upload to ${uploadLabel}`} />}
           </div>
           <div className="adm-picker-body">
             {matches.length === 0 && !uploading ? (
@@ -122,8 +135,8 @@ export default function PhotoPicker({ open, title, album = ALL, multiple = false
                 {q
                   ? 'No photos match that search.'
                   : view === ALL
-                    ? 'No photos yet — upload some first.'
-                    : 'No photos in this album yet — upload some here, or look in another album.'}
+                    ? 'No photos yet — upload some in Categories first.'
+                    : 'No photos here yet — upload some, or look under another tab.'}
               </p>
             ) : (
               (groups.length ? groups : [{ id: view, photos: [] }]).map((group, i) => (

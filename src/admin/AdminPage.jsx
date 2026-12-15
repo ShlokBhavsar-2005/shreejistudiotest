@@ -1,22 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { MAX_FEATURED } from '../cms/schema.js';
 import { site } from '../config/site.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { AdminContext, cx } from './AdminContext.js';
-import { UploadIndicator } from './components/UploadProgress.jsx';
+import { UploadFailures, UploadIndicator } from './components/UploadProgress.jsx';
 import LoginForm from './LoginForm.jsx';
 import { createUploadQueue } from './processing/uploadQueue.js';
 import CategoriesSection from './sections/CategoriesSection.jsx';
+import CircularSection from './sections/CircularSection.jsx';
 import HomeSection from './sections/HomeSection.jsx';
-import LibrarySection from './sections/LibrarySection.jsx';
 import OtherSection from './sections/OtherSection.jsx';
 import { useDraft } from './useDraft.js';
 import './admin.css';
 
 const TABS = [
-  { id: 'photos', label: 'Photos', Component: LibrarySection },
-  { id: 'home', label: 'Homepage', Component: HomeSection },
   { id: 'categories', label: 'Categories', Component: CategoriesSection },
+  { id: 'circular', label: 'Circular gallery', Component: CircularSection },
+  { id: 'home', label: 'Homepage', Component: HomeSection },
   { id: 'more', label: 'About', Component: OtherSection },
 ];
 
@@ -146,8 +147,9 @@ function Dashboard({ email, onSignOut }) {
   const photos = draft.content?.photos;
   const { update } = draft;
   useEffect(() => {
-    // Photos uploaded from a category gallery also join that gallery.
+    // Photos uploaded from a category or the circular gallery join it.
     const place = (c, id, target) => {
+      if (target?.circular && c.featured.length < MAX_FEATURED && !c.featured.some((f) => f.photo === id)) c.featured.push({ photo: id });
       if (!target?.gallery) return;
       c.categories[target.gallery] ??= { cover: null, hero: null, photos: [] };
       const list = c.categories[target.gallery].photos;
@@ -216,7 +218,7 @@ function Dashboard({ email, onSignOut }) {
             <span>Dashboard</span>
           </div>
           <div className="adm-publish">
-            <UploadIndicator onOpen={() => setParams({}, { replace: true })} />
+            <UploadIndicator />
             <span className={cx('adm-status', `is-${draft.status}`)} role="status">
               {STATUS[draft.status]}
               {draft.status === 'saved' && (draft.unpublished ? ' · not live yet' : draft.publishedAt ? ` · live since ${formatDate(draft.publishedAt)}` : '')}
@@ -266,6 +268,7 @@ function Dashboard({ email, onSignOut }) {
         </nav>
 
         <main className="adm-main">
+          <UploadFailures />
           <tab.Component />
         </main>
 

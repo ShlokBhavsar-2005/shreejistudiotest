@@ -5,18 +5,25 @@ import { ArrowRightIcon } from '../../components/Icons.jsx';
 import Photo from '../../components/Photo/Photo.jsx';
 import { site } from '../../config/site.js';
 import { featured } from '../../content/portfolio.js';
-import { useIntroPhase } from '../../hooks/index.js';
 import { scrollToSection } from '../../lib/dom.js';
-import { photoUrl } from '../../lib/photos.js';
+import { photoUrl, resolvePhoto } from '../../lib/photos.js';
 import FeaturedViewer from './FeaturedViewer.jsx';
 import { isWebGLAvailable } from './webgl.js';
 import './Featured.css';
 
-// The WebGL engine (and OGL) load in their own chunk.
-const CircularGallery = lazy(() => import('./CircularGallery.jsx'));
+// The WebGL engine (and OGL) load in their own chunk, requested as soon as this
+// module runs so it is ready before the intro ends.
+const galleryChunk = typeof window === 'undefined' ? null : import('./CircularGallery.jsx');
+galleryChunk?.catch(() => {}); // reported when rendered
+const CircularGallery = lazy(() => galleryChunk);
 
 // Just the photos — no captions under them.
-const galleryItems = featured.map((item) => ({ url: photoUrl(item.photo, 960) }));
+// Cards are about half as big on phones, so they get a much lighter file.
+const TEXTURE_WIDTH = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches ? 480 : 960;
+const galleryItems = featured.map((item) => ({
+  url: photoUrl(item.photo, TEXTURE_WIDTH),
+  preview: resolvePhoto(item.photo)?.placeholder,
+}));
 const GALLERY_LABEL = 'Featured work. Use the arrow keys to browse and Enter to view a photo.';
 
 /** Static fallback when WebGL is unavailable: a swipeable row of photos. */
@@ -35,30 +42,25 @@ function GalleryFallback({ onSelect }) {
 }
 
 export default function FeaturedSection() {
-  const introPhase = useIntroPhase();
   // The card lifted out of the gallery: { index, card } (the gallery holds still meanwhile).
   const [viewing, setViewing] = useState(null);
   const [useWebGL, setUseWebGL] = useState(isWebGLAvailable);
-
-  // Mount the gallery once the intro has finished: setting up WebGL mid-intro would
-  // compete with the logo animation (and the gallery sits below the hero anyway).
-  const introCovering = introPhase !== null;
 
   return (
     <section className="featured" aria-labelledby="featured-heading">
       <div className="featured-stage">
         {useWebGL ? (
-          !introCovering && (
-            <Suspense fallback={null}>
-              <CircularGallery
-                items={galleryItems}
-                label={GALLERY_LABEL}
-                paused={viewing !== null}
-                onSelect={(index, card) => setViewing({ index, card })}
-                onError={() => setUseWebGL(false)}
-              />
-            </Suspense>
-          )
+          // Built straight away, behind the intro: photos download and upload to the GPU
+          // meanwhile, and nothing is drawn per frame until the strip scrolls into view.
+          <Suspense fallback={null}>
+            <CircularGallery
+              items={galleryItems}
+              label={GALLERY_LABEL}
+              paused={viewing !== null}
+              onSelect={(index, card) => setViewing({ index, card })}
+              onError={() => setUseWebGL(false)}
+            />
+          </Suspense>
         ) : (
           <GalleryFallback onSelect={(index) => setViewing({ index, card: null })} />
         )}

@@ -1,4 +1,4 @@
-import { cx } from '../AdminContext.js';
+import { cx, useAdmin } from '../AdminContext.js';
 import { ACTIVE_STATUSES } from '../processing/uploadQueue.js';
 import { useUploadJobs } from '../useUploadJobs.js';
 
@@ -34,16 +34,48 @@ export function PendingTiles({ album = null, className = 'adm-pick' }) {
 }
 
 /** Compact "Uploading 3 of 12" status for the top bar, visible on every tab. */
-export function UploadIndicator({ onOpen }) {
+export function UploadIndicator() {
   const jobs = useUploadJobs();
-  const active = jobs.filter((job) => ACTIVE_STATUSES.includes(job.status)).length;
-  const failed = jobs.filter((job) => job.status === 'failed').length;
-  if (!active && !failed) return null;
-  const finished = jobs.filter((job) => job.status === 'done' || job.status === 'duplicate').length;
+  if (!jobs.some((job) => ACTIVE_STATUSES.includes(job.status))) return null;
+  const finished = jobs.filter((job) => !ACTIVE_STATUSES.includes(job.status)).length;
   return (
-    <button type="button" className={cx('adm-upload-pill', failed && !active && 'is-failed')} onClick={onOpen} title="Show uploads">
-      {active ? <span className="adm-spinner" aria-hidden="true" /> : null}
-      {active ? `Uploading — ${finished} of ${jobs.length} done` : `${failed} upload${failed === 1 ? '' : 's'} failed`}
-    </button>
+    <span className="adm-upload-pill" role="status">
+      <span className="adm-spinner" aria-hidden="true" />
+      Uploading — {finished} of {jobs.length} done. Keep this tab open.
+    </span>
+  );
+}
+
+/** Uploads that failed, with a retry, shown above whichever tab is open. */
+export function UploadFailures() {
+  const { queue } = useAdmin();
+  const failed = useUploadJobs().filter((job) => job.status === 'failed');
+  if (!failed.length) return null;
+  return (
+    <section className="adm-queue" aria-label="Failed uploads">
+      <header>
+        <span>
+          {failed.length} photo{failed.length === 1 ? '' : 's'} could not be uploaded
+        </span>
+        <button type="button" className="adm-btn adm-btn--ghost" onClick={() => failed.forEach((job) => queue.remove(job.key))}>
+          Dismiss
+        </button>
+      </header>
+      <ul role="list">
+        {failed.map((job) => (
+          <li key={job.key} className="adm-job is-failed">
+            <span className="adm-job-name" title={job.name}>
+              {job.name}
+            </span>
+            <span className="adm-job-status">{job.error}</span>
+            {queue.canRetry(job.key) && (
+              <button type="button" className="adm-btn adm-btn--ghost" onClick={() => queue.retry(job.key)}>
+                Retry
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

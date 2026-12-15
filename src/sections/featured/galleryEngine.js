@@ -42,7 +42,8 @@ const MEDIA_FRAGMENT = /* glsl */ `
     );
     vec2 uv = vec2(vUv.x * ratio.x + (1.0 - ratio.x) * 0.5, vUv.y * ratio.y + (1.0 - ratio.y) * 0.5);
     vec3 placeholder = vec3(0.06);
-    vec3 color = mix(placeholder, texture2D(tMap, uv).rgb, uLoaded);
+    // Textures are stored top row first (see ImageCache), so v runs downwards.
+    vec3 color = mix(placeholder, texture2D(tMap, vec2(uv.x, 1.0 - uv.y)).rgb, uLoaded);
     float d = roundedBoxSDF(vUv - 0.5, vec2(0.5 - uBorderRadius), uBorderRadius);
     float alpha = 1.0 - smoothstep(-0.002, 0.002, d);
     gl_FragColor = vec4(color, alpha * uAlpha);
@@ -192,45 +193,86 @@ class Media {
   }
 }
 
+const MIN_CARDS = 14;
 const IMAGE_RETRIES = 3;
+
+/** Downloads and decodes a photo off the main thread, so showing it never drops a frame. */
+async function loadBitmap(url, signal) {
+  const response = await fetch(url, { signal, priority: 'low' });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return createImageBitmap(await response.blob());
+}
+
+/** For browsers without createImageBitmap, and for the tiny inline previews. */
+async function loadImage(url) {
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.src = url;
+  await img.decode();
+  return img;
+}
 
 /**
  * Shares one texture per URL (the strip repeats items to loop seamlessly).
+ * A photo's blurred preview (inlined in the page) shows until the photo arrives.
  * A failed download is retried with backoff, so a flaky connection leaves a
  * card blank for a moment rather than for good.
  */
 class ImageCache {
-  constructor(gl) {
+  /** @param {() => void} onChange a texture changed: redraw if the strip is not already moving */
+  constructor(gl, onChange) {
     this.gl = gl;
+    this.onChange = onChange;
+    this.abort = new AbortController();
     this.entries = new Map();
     this.timers = new Set();
   }
 
   destroy() {
+    this.abort.abort();
     this.timers.forEach(clearTimeout);
     this.timers.clear();
   }
 
-  get(url) {
+  get(url, preview) {
     if (this.entries.has(url)) return this.entries.get(url);
-    const texture = new Texture(this.gl, { generateMipmaps: true });
-    const waiters = new Set();
+    const { signal } = this.abort;
+    // Not flipped on upload: browsers ignore that setting for decoded bitmaps, so the shader flips instead.
+    const texture = new Texture(this.gl, { generateMipmaps: true, flipY: false });
+    const listeners = new Set();
     const entry = {
       texture,
       size: null,
-      onReady: (cb) => (entry.size ? cb(entry.size) : waiters.add(cb)),
+      onReady: (cb) => {
+        listeners.add(cb);
+        if (entry.size) cb(entry.size);
+      },
     };
-    const load = (attempt) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.decoding = 'async';
-      img.onload = () => {
-        texture.image = img;
-        entry.size = [img.naturalWidth, img.naturalHeight];
-        waiters.forEach((cb) => cb(entry.size));
-        waiters.clear();
-      };
-      img.onerror = () => {
+    let loaded = false;
+    const show = (image) => {
+      texture.image = image;
+      entry.size = [image.naturalWidth || image.width, image.naturalHeight || image.height];
+      // Send it to the GPU now, while nothing is moving, rather than in the first visible frame.
+      texture.update();
+      listeners.forEach((cb) => cb(entry.size));
+      this.onChange?.();
+    };
+
+    if (preview) {
+      loadImage(preview).then(
+        (image) => !loaded && !signal.aborted && show(image),
+        () => {}, // only a preview
+      );
+    }
+
+    const load = async (attempt) => {
+      try {
+        const image = await (typeof createImageBitmap === 'function' ? loadBitmap(url, signal) : loadImage(url));
+        if (signal.aborted) return;
+        loaded = true;
+        show(image);
+      } catch {
+        if (signal.aborted) return;
         if (attempt >= IMAGE_RETRIES) {
           if (import.meta.env.DEV) console.warn(`[gallery] Failed to load ${url}`);
           return;
@@ -240,8 +282,7 @@ class ImageCache {
           load(attempt + 1);
         }, 1000 * 2 ** attempt);
         this.timers.add(id);
-      };
-      img.src = url;
+      }
     };
     load(0);
     this.entries.set(url, entry);
@@ -253,7 +294,7 @@ export class GalleryEngine {
   /**
    * @param {HTMLElement} container
    * @param {object} options
-   * @param {{ url: string, label?: string }[]} options.items
+   * @param {{ url: string, preview?: string, label?: string }[]} options.items
    * @param {(index: number, card: object) => void} [options.onSelect] tap/click on a photo;
    *   `card` gives its live screen position (getRect) and can hide it (setHidden)
    * @param {(error: Error) => void} [options.onError]   WebGL unavailable or context lost
@@ -263,9 +304,9 @@ export class GalleryEngine {
     this.onSelect = onSelect;
     this.onError = onError;
     this.scroll = { ease: SCROLL_EASE, current: 0, target: 0 };
-    this.rampStart = performance.now();
+    // Set when the strip is first seen: it is built early, behind the intro.
+    this.rampStart = null;
     this.autoScroll = autoScroll;
-    this.isVisible = true;
     this.isPageVisible = !document.hidden;
     this.pointer = null;
     this.pauseUntil = 0;
@@ -286,18 +327,20 @@ export class GalleryEngine {
     this.camera.position.z = 20;
     this.scene = new Transform();
     this.geometry = new Plane(this.gl, { widthSegments: 1, heightSegments: 1 });
-    this.images = new ImageCache(this.gl);
+    this.images = new ImageCache(this.gl, () => !this.raf && !this.destroyed && this.render());
 
     const labelStyle = { font: '500 52px "Montserrat Variable", Montserrat, sans-serif', color: 'rgba(255,255,255,0.88)', letterSpacing: '10px' };
-    // Repeat the list so there is always a plane available to wrap around.
-    const looped = items.concat(items);
+    // Repeat the list so there is always a plane available to wrap around,
+    // and so that even a few photos fill a wide screen.
+    const copies = Math.max(2, Math.ceil(MIN_CARDS / items.length));
+    const looped = Array.from({ length: copies }, () => items).flat();
     this.medias = looped.map(
       (item, index) =>
         new Media({
           gl: this.gl,
           geometry: this.geometry,
           scene: this.scene,
-          image: this.images.get(item.url),
+          image: this.images.get(item.url, item.preview),
           label: item.label?.toUpperCase(),
           index,
           length: looped.length,
@@ -314,8 +357,9 @@ export class GalleryEngine {
     this.scroll.current = start;
     this.scroll.target = start;
 
+    // Drawn once now; the strip starts moving when it scrolls into view (see bindEvents).
+    this.isVisible = false;
     this.bindEvents();
-    this.start();
   }
 
   bindEvents() {
@@ -515,6 +559,7 @@ export class GalleryEngine {
     // Normalise to 60fps so speed is the same on 60Hz and 120Hz screens.
     const frames = Math.min((time - this.lastTime) / (1000 / 60), 4);
     this.lastTime = time;
+    this.rampStart ??= time;
 
     if (this.autoScroll && !this.pointer && !this.held && time > this.pauseUntil) {
       const ramp = easeInOut(Math.min(1, (time - this.rampStart) / RAMP_MS));

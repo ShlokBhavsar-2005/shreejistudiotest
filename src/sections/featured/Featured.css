@@ -30,7 +30,7 @@
   display: block;
   width: 100% !important;
   height: 100% !important;
-  animation: featured-in 1s ease both;
+  animation: featured-in 0.4s ease both;
 }
 
 @keyframes featured-in {

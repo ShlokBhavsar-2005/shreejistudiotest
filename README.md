@@ -33,14 +33,17 @@ Requires Node 20.19+.
 Photos are managed at **https://chiragbhavsar.photography/admin** — no code
 changes needed. Sign in with the admin email and password.
 
-- **Photos** — drop in full-resolution JPEG/PNG/WebP files. Each is optimized
-  in the browser (AVIF + WebP at 480–2400px, JPEG fallback, blurred preview,
-  dominant colour, metadata stripped) and uploaded. Edit captions and image
-  descriptions; unused photos can be deleted.
-- **Homepage** — hero photo and the circular gallery (order + which category each opens).
 - **Categories** — per category: cover (the card in Portfolio), header
-  background (the opened page) and gallery photos, in order.
-- **About & Services** — the portrait and each service page's header.
+  background (the opened page) and gallery photos, in order. Upload here.
+- **Circular gallery** — the moving strip on the homepage: upload photos, or
+  choose ones already in the categories.
+- **Homepage** — the hero photo.
+- **About** — the portrait.
+
+Full-resolution JPEG/PNG/WebP files are optimized in the browser (AVIF + WebP at
+480–2400px, JPEG fallback, blurred preview, dominant colour, metadata stripped).
+Deleting a photo from the place it was uploaded removes it for good, unless
+something else on the site still uses it.
 
 Tap a chosen photo to set the point that stays in view when it is cropped.
 Edits save automatically as a draft; **Publish** makes them live (the site
@@ -62,8 +65,8 @@ stay static and fast. The content format is defined in `src/cms/schema.js`.
 1. `npm run admin:password` — choose the dashboard password (asked twice,
    hidden). Run it again any time to change it; that also signs out every device.
    Allowed emails are `ADMIN_EMAILS` in `wrangler.jsonc`.
-2. Workers → Settings → Builds → Deploy Hooks: create one for `master`, then
-   `npx wrangler secret put DEPLOY_HOOK_URL` and paste it.
+2. Workers → Settings → Builds → Deploy Hooks: create one for `master`, copy
+   its URL, then run `npm run admin:deploy-hook`.
 
 **Local development:** `npm run dev` runs the dashboard API inside the dev
 server against simulated local buckets (`.wrangler/`), with sign-in skipped —

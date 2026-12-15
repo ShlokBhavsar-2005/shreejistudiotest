@@ -17,7 +17,11 @@ export function slotPhoto(published, slot) {
 export function applyCategory(category, published) {
   const cms = published?.content?.categories?.[category.slug];
   if (!cms) return category;
-  const photos = (cms.photos ?? []).map((id) => slotPhoto(published, id)).filter(Boolean);
+  const photos = (cms.photos ?? [])
+    .map((id) => slotPhoto(published, id))
+    .filter(Boolean)
+    // Uploaded photos carry no description of their own; give search engines and screen readers one.
+    .map((photo) => (photo.alt ? photo : { ...photo, alt: `${category.title} photography by Shreeji Studio` }));
   return {
     ...category,
     cover: slotPhoto(published, cms.cover) ?? category.cover,

@@ -15,8 +15,8 @@
  *   }
  *
  *   Photo = { id, name, album, alt, caption, width, height, color, lqip, widths: number[], uploadedAt }
- *     album = a category slug, or 'general' for photos that belong to no category
- *     (homepage, about…). Albums only organise the dashboard; the site ignores them.
+ *     album = where it was uploaded: a category slug, 'circular' (circular gallery)
+ *     or 'general' (homepage, about…). Albums only organise the dashboard; the site ignores them.
  *   Slot  = { photo: id, focus: [x%, y%] }      // focus = the point kept in view when cropped
  *
  * Each photo is stored once, under p/<id>/ in the public bucket:
@@ -27,6 +27,7 @@
 export const SCHEMA_VERSION = 1;
 
 export const GENERAL_ALBUM = 'general';
+export const CIRCULAR_ALBUM = 'circular';
 
 /** Widths generated for each photo (never wider than the original). */
 export const PHOTO_WIDTHS = [480, 960, 1600, 2400];
@@ -38,7 +39,7 @@ export const PHOTO_FILE_PATTERN = /^(?:\d{2,4}\.(?:avif|webp)|fallback\.jpg)$/;
 const SLUG_PATTERN = /^[a-z0-9-]{1,64}$/;
 
 const MAX_PHOTOS = 2000;
-const MAX_FEATURED = 30;
+export const MAX_FEATURED = 30;
 const MAX_TEXT = 300;
 
 export function emptyContent() {
@@ -83,6 +84,19 @@ export function removePhoto(content, id) {
   });
   Object.values(content.services).forEach((s) => {
     s.hero = clear(s.hero);
+  });
+  return content;
+}
+
+/**
+ * Takes photos out of one list (`removeFrom(content, ids)` does that part), then
+ * deletes those that were uploaded there and are now used nowhere (mutates `content`).
+ */
+export function removePhotosFrom(content, ids, album, removeFrom) {
+  removeFrom(content, ids);
+  const used = usedPhotoIds(content);
+  ids.forEach((id) => {
+    if (!used.has(id) && (content.photos[id]?.album ?? GENERAL_ALBUM) === album) removePhoto(content, id);
   });
   return content;
 }

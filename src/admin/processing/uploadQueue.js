@@ -180,8 +180,10 @@ export function createUploadQueue() {
     setHandlers(next) {
       handlers = next;
     },
-    /** @param {{ album: string, target?: { gallery: string } }} options */
+    /** @param {{ album: string, target?: { gallery?: string, circular?: boolean } }} options */
     add(fileList, { album, target = null }) {
+      // A new batch starts the "3 of 12" count afresh.
+      if (!jobs.some((job) => ACTIVE_STATUSES.includes(job.status))) jobs = jobs.filter((job) => job.status === 'failed');
       const added = [...fileList].map((file) => {
         const key = nextKey++;
         const base = { key, name: file.name, album, target, progress: null, photoId: null };
@@ -198,6 +200,8 @@ export function createUploadQueue() {
         checking = checking.then(() => check(job.key));
       });
     },
+    /** False for files that can never work (e.g. not a photo). */
+    canRetry: (key) => files.has(key),
     retry(key) {
       if (!files.has(key)) return;
       patch(key, { status: 'queued', error: null });
@@ -209,12 +213,6 @@ export function createUploadQueue() {
       if (job.preview) URL.revokeObjectURL(job.preview);
       files.delete(key);
       jobs = jobs.filter((j) => j.key !== key);
-      emit();
-    },
-    clearFinished() {
-      jobs.filter((job) => !ACTIVE_STATUSES.includes(job.status)).forEach((job) => job.preview && URL.revokeObjectURL(job.preview));
-      jobs.filter((job) => !ACTIVE_STATUSES.includes(job.status)).forEach((job) => files.delete(job.key));
-      jobs = jobs.filter((job) => ACTIVE_STATUSES.includes(job.status));
       emit();
     },
     get busy() {

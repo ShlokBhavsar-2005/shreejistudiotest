@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Photo from '../../components/Photo/Photo.jsx';
-import { cx, libraryPhoto, useAdmin } from '../AdminContext.js';
+import { photoUsage, removePhotosFrom } from '../../cms/schema.js';
+import { cx, libraryPhoto, usageLabels, useAdmin } from '../AdminContext.js';
 import PhotoPicker from './PhotoPicker.jsx';
 import UploadButton from './UploadButton.jsx';
 import { PendingTiles } from './UploadProgress.jsx';
@@ -11,32 +12,44 @@ const move = (list, from, to) => {
   next.splice(to, 0, item);
   return next;
 };
+const plural = (n) => `${n} photo${n === 1 ? '' : 's'}`;
+const hasFiles = (event) => [...event.dataTransfer.types].includes('Files');
 
 /**
- * An ordered list of photos (a category gallery, the circular gallery).
- * Reorder by dragging (mouse) or with the arrow buttons (touch, keyboard).
+ * An ordered list of photos (a category gallery, the circular gallery): upload
+ * into it (button or by dropping files), add photos uploaded elsewhere, reorder
+ * by dragging or with the arrows, and delete one photo or several at once.
  *
- * @param {{ id: string, key?: string }[]} items  photo ids, with optional extra UI per item
- * @param renderExtra  optional per-item controls (e.g. the category of a gallery photo)
- * @param album         album the picker opens on
- * @param uploadTarget  when set, an "Upload photos" button uploads straight into this list
+ * Deleting takes a photo out of this list; a photo that was uploaded here and
+ * appears nowhere else is deleted for good, since no other page would show it.
+ *
+ * @param {{ id: string }[]} items
+ * @param album         album uploads go into
+ * @param uploadTarget  tells the upload queue which list new photos join
+ * @param removeFrom    (content, ids) => void — takes photos out of this list
  */
 export default function PhotoListField({
   label,
   hint,
   album,
   uploadTarget,
+  pickerAlbum = album,
+  pickerUploads = true,
+  pickerLabel,
   items,
   onChange,
   onAdd,
+  removeFrom,
   fallbackPhotos = [],
-  renderExtra,
-  addLabel = 'Add photos',
 }) {
-  const { draft } = useAdmin();
+  const { draft, queue, notify } = useAdmin();
   const [picking, setPicking] = useState(false);
   const [dragFrom, setDragFrom] = useState(null);
   const [dragOver, setDragOver] = useState(null);
+  const [dropping, setDropping] = useState(false);
+  // Ids ticked for deleting, or null when not selecting.
+  const [checked, setChecked] = useState(null);
+  const selecting = checked !== null && items.length > 0;
 
   const drop = (to) => {
     if (dragFrom !== null && dragFrom !== to) onChange(move(items, dragFrom, to));
@@ -44,13 +57,70 @@ export default function PhotoListField({
     setDragOver(null);
   };
 
+  const remove = (ids) => {
+    // Try it on a copy first, to say exactly what will happen.
+    const after = removePhotosFrom(structuredClone(draft.content), ids, album, removeFrom);
+    const shared = ids.filter((id) => after.photos[id]);
+    const gone = ids.length - shared.length;
+    const elsewhere = [...new Set(shared.flatMap((id) => photoUsage(after, id, usageLabels)))];
+    const kept = shared.length && `${gone ? `${plural(shared.length)} will only be taken out of here` : 'Taken out of here'}${elsewhere.length ? ` — still used in: ${elsewhere.join(', ')}` : ', and can be added again'}.`;
+    if ((gone || ids.length > 1) && !window.confirm([gone ? `Delete ${plural(gone)}?` : `Remove ${plural(ids.length)}?`, kept, 'The website changes when you publish.'].filter(Boolean).join('\n\n'))) return;
+    draft.update((c) => removePhotosFrom(c, ids, album, removeFrom));
+    notify(gone ? `${plural(ids.length)} removed — publish to update the website` : kept);
+    setChecked(null);
+  };
+
+  const toggle = (id) => setChecked((list) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]));
+
   return (
-    <div className="adm-list">
+    <div
+      className={cx('adm-list', dropping && 'is-dropping')}
+      onDragOver={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDropping(true);
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget) && setDropping(false)}
+      onDrop={(e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        setDropping(false);
+        queue.add(e.dataTransfer.files, { album, target: uploadTarget });
+      }}
+    >
       <div className="adm-slot-head">
         <h3>
           {label} <span className="adm-count">{items.length || ''}</span>
         </h3>
         {hint && <p>{hint}</p>}
+      </div>
+
+      <div className="adm-slot-actions">
+        {selecting ? (
+          <>
+            <button type="button" className="adm-btn adm-btn--danger" disabled={!checked.length} onClick={() => remove(checked)}>
+              Delete {checked.length || ''}
+            </button>
+            <button type="button" className="adm-btn" onClick={() => setChecked(items.map((i) => i.id))}>
+              Select all
+            </button>
+            <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setChecked(null)}>
+              Cancel
+            </button>
+          </>
+        ) : (
+          <>
+            <UploadButton album={album} target={uploadTarget} className="adm-btn adm-btn--primary" label="Upload from computer" />
+            <button type="button" className="adm-btn" onClick={() => setPicking(true)}>
+              {pickerLabel}
+            </button>
+            {items.length > 1 && (
+              <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setChecked([])}>
+                Select
+              </button>
+            )}
+          </>
+        )}
       </div>
 
       {items.length === 0 && fallbackPhotos.length > 0 && (
@@ -66,73 +136,80 @@ export default function PhotoListField({
         </div>
       )}
 
-      {(items.length > 0 || uploadTarget) && (
-        <ol className="adm-thumbs" role="list">
-          {items.map((item, i) => {
-            const photo = libraryPhoto(draft.content, item.id);
-            return (
-              <li
-                key={item.key ?? item.id}
-                className={cx('adm-thumb', dragOver === i && 'is-drop-target', dragFrom === i && 'is-dragging')}
-                draggable
-                onDragStart={(e) => {
-                  setDragFrom(i);
-                  e.dataTransfer.effectAllowed = 'move';
-                }}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(i);
-                }}
-                onDragLeave={() => setDragOver((v) => (v === i ? null : v))}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  drop(i);
-                }}
-                onDragEnd={() => {
-                  setDragFrom(null);
-                  setDragOver(null);
-                }}
-              >
-                <div className="adm-thumb-media">
-                  {photo ? <Photo photo={photo} fill sizes="140px" /> : <span className="adm-missing">Missing</span>}
-                  <span className="adm-thumb-index">{i + 1}</span>
-                </div>
-                {renderExtra?.(item, i)}
-                <div className="adm-thumb-actions">
-                  <button type="button" className="adm-icon-btn" disabled={i === 0} onClick={() => onChange(move(items, i, i - 1))} aria-label={`Move photo ${i + 1} earlier`}>
-                    ←
-                  </button>
-                  <button
-                    type="button"
-                    className="adm-icon-btn"
-                    disabled={i === items.length - 1}
-                    onClick={() => onChange(move(items, i, i + 1))}
-                    aria-label={`Move photo ${i + 1} later`}
-                  >
-                    →
-                  </button>
-                  <button type="button" className="adm-icon-btn adm-icon-btn--danger" onClick={() => onChange(items.filter((_, j) => j !== i))} aria-label={`Remove photo ${i + 1}`}>
-                    ✕
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-          {uploadTarget && <PendingTiles album={album} className="adm-thumb-media" />}
-        </ol>
-      )}
+      <ol className="adm-thumbs" role="list">
+        {items.map((item, i) => {
+          const photo = libraryPhoto(draft.content, item.id);
+          const isChecked = selecting && checked.includes(item.id);
+          const media = (
+            <>
+              {photo ? <Photo photo={photo} fill sizes="140px" /> : <span className="adm-missing">Missing</span>}
+              <span className="adm-thumb-index">{i + 1}</span>
+              {selecting && <span className={cx('adm-check', isChecked && 'is-on')} aria-hidden="true" />}
+            </>
+          );
+          return (
+            <li
+              key={item.id}
+              className={cx('adm-thumb', ((dragFrom !== null && dragOver === i) || isChecked) && 'is-drop-target', dragFrom === i && 'is-dragging')}
+              draggable={!selecting}
+              onDragStart={(e) => {
+                setDragFrom(i);
+                e.dataTransfer.effectAllowed = 'move';
+              }}
+              onDragOver={(e) => {
+                if (dragFrom === null) return;
+                e.preventDefault();
+                setDragOver(i);
+              }}
+              onDragLeave={() => setDragOver((v) => (v === i ? null : v))}
+              onDrop={(e) => {
+                if (dragFrom === null) return;
+                e.preventDefault();
+                drop(i);
+              }}
+              onDragEnd={() => {
+                setDragFrom(null);
+                setDragOver(null);
+              }}
+            >
+              {selecting ? (
+                <button type="button" className="adm-thumb-media" aria-pressed={isChecked} aria-label={`Select photo ${i + 1}`} onClick={() => toggle(item.id)}>
+                  {media}
+                </button>
+              ) : (
+                <>
+                  <div className="adm-thumb-media">{media}</div>
+                  <div className="adm-thumb-actions">
+                    <button type="button" className="adm-icon-btn" disabled={i === 0} onClick={() => onChange(move(items, i, i - 1))} aria-label={`Move photo ${i + 1} earlier`}>
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="adm-icon-btn"
+                      disabled={i === items.length - 1}
+                      onClick={() => onChange(move(items, i, i + 1))}
+                      aria-label={`Move photo ${i + 1} later`}
+                    >
+                      →
+                    </button>
+                    <button type="button" className="adm-icon-btn adm-icon-btn--danger" onClick={() => remove([item.id])} aria-label={`Delete photo ${i + 1}`}>
+                      ✕
+                    </button>
+                  </div>
+                </>
+              )}
+            </li>
+          );
+        })}
+        <PendingTiles album={album} className="adm-thumb-media" />
+      </ol>
 
-      <div className="adm-slot-actions">
-        {uploadTarget && <UploadButton album={album} target={uploadTarget} className="adm-btn adm-btn--primary" label="Upload photos" />}
-        <button type="button" className="adm-btn" onClick={() => setPicking(true)}>
-          {uploadTarget ? 'Add from library' : addLabel}
-        </button>
-      </div>
       <PhotoPicker
         open={picking}
         multiple
-        album={album}
-        title={`${addLabel}: ${label}`}
+        album={pickerAlbum}
+        uploads={pickerUploads}
+        title={`${pickerLabel}: ${label}`}
         exclude={items.map((i) => i.id)}
         onClose={() => setPicking(false)}
         onPick={onAdd}

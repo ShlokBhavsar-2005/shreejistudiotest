@@ -13,10 +13,12 @@ import { pathToFileURL } from 'node:url';
 const PAGE_MODULES = {
   home: 'src/pages/HomePage.jsx',
   category: 'src/pages/CategoryPage.jsx',
-  service: 'src/pages/ServicePage.jsx',
   notFound: 'src/pages/NotFoundPage.jsx',
   admin: 'src/admin/AdminPage.jsx',
 };
+
+// Code a page needs right after its own chunk (the homepage's WebGL gallery).
+const EXTRA_MODULES = { home: ['src/sections/featured/CircularGallery.jsx'] };
 
 const FONT_PRELOADS = [
   /cormorant-garamond-latin-wght-normal-[\w-]+\.woff2$/,
@@ -30,7 +32,7 @@ const escapeAttr = (value) =>
 const escapeXml = escapeAttr;
 
 const pageForRoute = (route) =>
-  route === '/admin' ? 'admin' : route === '/' ? 'home' : route.startsWith('/portfolio/') ? 'category' : route.startsWith('/services/') ? 'service' : 'notFound';
+  route === '/admin' ? 'admin' : route === '/' ? 'home' : route.startsWith('/portfolio/') ? 'category' : 'notFound';
 
 const renderTag = ({ tag, attrs }) =>
   `<${tag} ${Object.entries(attrs)
@@ -103,8 +105,10 @@ export default function prerenderPlugin({ getPhotoManifest }) {
 
       const renderPage = (route) => {
         const meta = buildRouteMeta(route, photoManifest);
-        const page = PAGE_MODULES[pageForRoute(route)];
-        const { js, css } = chunkAssets(viteManifest, page, alreadyLoaded);
+        const name = pageForRoute(route);
+        const needed = [PAGE_MODULES[name], ...(EXTRA_MODULES[name] ?? [])].map((key) => chunkAssets(viteManifest, key, alreadyLoaded));
+        const js = [...new Set(needed.flatMap((a) => a.js))];
+        const css = [...new Set(needed.flatMap((a) => a.css))];
         const head = [
           ...metaTags(meta).map(renderTag),
           ...meta.jsonLd.map(renderJsonLd),
