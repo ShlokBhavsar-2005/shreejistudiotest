@@ -114,6 +114,17 @@
   .masonry { columns: 1; }
 }
 
+/* Phones: straight from the header photo to the description, then the gallery. */
+@media (max-width: 768px) {
+  .gallery { padding-top: 24px; }
+  .gallery-intro {
+    margin-bottom: 16px;
+    line-height: 1.45;
+  }
+  .gallery-count { margin-bottom: 12px; }
+  .gallery .page-section-line { margin-bottom: 20px; }
+}
+
 /* ── Call to action ── */
 .cta-band {
   display: flex;

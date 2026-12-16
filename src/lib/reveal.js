@@ -18,7 +18,8 @@ function getObserver() {
           observer.unobserve(entry.target);
         }
       },
-      { threshold: 0.1, rootMargin: '0px 0px -60px 0px' },
+      // Not a share of the element: tall photos would stay blank well after scrolling into view.
+      { threshold: 0, rootMargin: '0px 0px -60px 0px' },
     );
   }
   return observer;

@@ -92,10 +92,11 @@
 
 @media (max-width: 768px) {
   .page-hero {
-    min-height: 46svh;
-    min-height: round(down, 46svh, 1px);
-    padding-block: 120px 40px;
+    min-height: 40svh;
+    min-height: round(down, 40svh, 1px);
+    padding-block: 112px 24px;
   }
+  .page-hero-title { margin-bottom: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
