@@ -6,6 +6,7 @@ import Photo from '../../components/Photo/Photo.jsx';
 import { site } from '../../config/site.js';
 import { featured } from '../../content/portfolio.js';
 import { scrollToSection } from '../../lib/dom.js';
+import { CARD_ASPECT } from '../../lib/frame.js';
 import { photoUrl, resolvePhoto } from '../../lib/photos.js';
 import FeaturedViewer from './FeaturedViewer.jsx';
 import { isWebGLAvailable } from './webgl.js';
@@ -18,12 +19,19 @@ galleryChunk?.catch(() => {}); // reported when rendered
 const CircularGallery = lazy(() => galleryChunk);
 
 // Just the photos — no captions under them.
-// Cards are about half as big on phones, so they get a much lighter file.
-const TEXTURE_WIDTH = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches ? 480 : 960;
-const galleryItems = featured.map((item) => ({
-  url: photoUrl(item.photo, TEXTURE_WIDTH),
-  preview: resolvePhoto(item.photo)?.placeholder,
-}));
+// Height a card is drawn at, in device pixels (phones get smaller cards, so lighter files).
+const CARD_PIXELS = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches ? 310 : 500;
+const galleryItems = featured.map(({ photo }) => {
+  const resolved = resolvePhoto(photo);
+  // Wide or zoomed-in photos are cropped more, so they need a larger file to stay sharp.
+  const ratio = resolved ? Math.max(resolved.width / resolved.height, CARD_ASPECT) : 1;
+  return {
+    url: photoUrl(photo, CARD_PIXELS * ratio * (photo.zoom ?? 1)),
+    preview: resolved?.placeholder,
+    focus: photo.focus,
+    zoom: photo.zoom,
+  };
+});
 const GALLERY_LABEL = 'Featured work. Use the arrow keys to browse and Enter to view a photo.';
 
 /** Static fallback when WebGL is unavailable: a swipeable row of photos. */

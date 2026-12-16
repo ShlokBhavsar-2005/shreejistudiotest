@@ -32,6 +32,11 @@ export function applyCategory(category, published) {
 
 /** The circular gallery's photos, or null to keep the default selection. */
 export function publishedFeatured(published) {
-  const items = (published?.content?.featured ?? []).map((item) => slotPhoto(published, item.photo)).filter(Boolean);
-  return items.length ? items.map((photo) => ({ photo })) : null;
+  const items = (published?.content?.featured ?? [])
+    .map((item) => {
+      const photo = slotPhoto(published, item);
+      return photo && { photo: item.zoom > 1 ? { ...photo, zoom: item.zoom } : photo };
+    })
+    .filter(Boolean);
+  return items.length ? items : null;
 }

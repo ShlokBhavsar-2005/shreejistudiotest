@@ -21,11 +21,13 @@ const MEDIA_VERTEX = /* glsl */ `
   }
 `;
 
-// "object-fit: cover" for the texture plus rounded, anti-aliased corners.
+// "object-fit: cover" for the texture (with its focus point and zoom) plus rounded, anti-aliased corners.
 const MEDIA_FRAGMENT = /* glsl */ `
   precision highp float;
   uniform vec2 uImageSizes;
   uniform vec2 uPlaneSizes;
+  uniform vec2 uFocus;
+  uniform float uZoom;
   uniform sampler2D tMap;
   uniform float uBorderRadius;
   uniform float uLoaded;
@@ -39,11 +41,11 @@ const MEDIA_FRAGMENT = /* glsl */ `
     vec2 ratio = vec2(
       min((uPlaneSizes.x / uPlaneSizes.y) / (uImageSizes.x / uImageSizes.y), 1.0),
       min((uPlaneSizes.y / uPlaneSizes.x) / (uImageSizes.y / uImageSizes.x), 1.0)
-    );
-    vec2 uv = vec2(vUv.x * ratio.x + (1.0 - ratio.x) * 0.5, vUv.y * ratio.y + (1.0 - ratio.y) * 0.5);
-    vec3 placeholder = vec3(0.06);
+    ) / uZoom;
     // Textures are stored top row first (see ImageCache), so v runs downwards.
-    vec3 color = mix(placeholder, texture2D(tMap, vec2(uv.x, 1.0 - uv.y)).rgb, uLoaded);
+    vec2 uv = vec2(vUv.x, 1.0 - vUv.y) * ratio + (1.0 - ratio) * uFocus;
+    vec3 placeholder = vec3(0.06);
+    vec3 color = mix(placeholder, texture2D(tMap, uv).rgb, uLoaded);
     float d = roundedBoxSDF(vUv - 0.5, vec2(0.5 - uBorderRadius), uBorderRadius);
     float alpha = 1.0 - smoothstep(-0.002, 0.002, d);
     gl_FragColor = vec4(color, alpha * uAlpha);
@@ -90,7 +92,7 @@ function createTextTexture(gl, text, { font, color, letterSpacing }) {
 }
 
 class Media {
-  constructor({ gl, geometry, scene, image, label, index, length, bend, borderRadius, labelStyle }) {
+  constructor({ gl, geometry, scene, image, focus = [50, 50], zoom = 1, label, index, length, bend, borderRadius, labelStyle }) {
     this.index = index;
     this.length = length;
     this.bend = bend;
@@ -105,6 +107,8 @@ class Media {
         tMap: { value: image.texture },
         uPlaneSizes: { value: [0, 0] },
         uImageSizes: { value: image.size ?? [1, 1] },
+        uFocus: { value: focus.map((n) => n / 100) },
+        uZoom: { value: zoom },
         uBorderRadius: { value: borderRadius },
         uLoaded: { value: image.size ? 1 : 0 },
         uAlpha: { value: 1 },
@@ -294,7 +298,7 @@ export class GalleryEngine {
   /**
    * @param {HTMLElement} container
    * @param {object} options
-   * @param {{ url: string, preview?: string, label?: string }[]} options.items
+   * @param {{ url: string, preview?: string, focus?: number[], zoom?: number, label?: string }[]} options.items
    * @param {(index: number, card: object) => void} [options.onSelect] tap/click on a photo;
    *   `card` gives its live screen position (getRect) and can hide it (setHidden)
    * @param {(error: Error) => void} [options.onError]   WebGL unavailable or context lost
@@ -341,6 +345,8 @@ export class GalleryEngine {
           geometry: this.geometry,
           scene: this.scene,
           image: this.images.get(item.url, item.preview),
+          focus: item.focus,
+          zoom: item.zoom,
           label: item.label?.toUpperCase(),
           index,
           length: looped.length,

@@ -2,8 +2,10 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { createPortal } from 'react-dom';
 import { CloseIcon } from '../../components/Icons.jsx';
 import Photo from '../../components/Photo/Photo.jsx';
+import { resolvePhoto } from '../../lib/photos.js';
 import { useFocusTrap, useScrollLock } from '../../hooks/index.js';
 import { prefersReducedMotion } from '../../lib/dom.js';
+import { CARD_ASPECT, frameStyle } from '../../lib/frame.js';
 
 // Gentle start and settle (no sudden leap towards the viewer).
 const OPEN = { duration: 950, easing: 'cubic-bezier(0.45, 0, 0.2, 1)' };
@@ -36,6 +38,10 @@ export default function FeaturedViewer({ photo, src, card, onClose }) {
   const backdropRef = useRef(null);
   const closeRef = useRef(null);
   const [closing, setClosing] = useState(false);
+
+  // How much wider than the card the photo is laid out once cropped (and zoomed), to fetch a sharp enough file.
+  const resolved = resolvePhoto(photo);
+  const cropped = Math.max(1, resolved ? resolved.width / resolved.height / CARD_ASPECT : 1) * (photo.zoom ?? 1);
 
   useScrollLock(true);
   useFocusTrap(rootRef, true, { initialFocusRef: closeRef });
@@ -110,8 +116,8 @@ export default function FeaturedViewer({ photo, src, card, onClose }) {
       </button>
       <figure ref={cardRef} className="featured-card">
         {/* The gallery already loaded this size, so the card is never empty; a sharper one fades in over it. */}
-        {src && <img className="featured-card-base" src={src} alt="" decoding="sync" />}
-        <Photo photo={photo} fill sizes="(max-width: 768px) 86vw, 560px" alt={photo.alt} />
+        {src && <img className="featured-card-base" src={src} alt="" decoding="sync" style={frameStyle(photo)} />}
+        <Photo photo={photo} fill sizes={`(max-width: 768px) ${Math.round(86 * cropped)}vw, ${Math.round(560 * cropped)}px`} alt={photo.alt} />
       </figure>
     </div>,
     document.body,

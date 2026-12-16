@@ -1,5 +1,6 @@
 import { CIRCULAR_ALBUM, MAX_FEATURED } from '../../cms/schema.js';
 import { defaultFeatured } from '../../content/portfolio.js';
+import { CARD_ASPECT } from '../../lib/frame.js';
 import { useAdmin } from '../AdminContext.js';
 import PhotoListField from '../components/PhotoListField.jsx';
 
@@ -20,17 +21,18 @@ export default function CircularSection() {
   return (
     <PhotoListField
       label="Circular gallery"
-      hint="The photos moving in the curved strip on the homepage, in this order. Upload from your computer, or choose photos already in your categories (they stay there too). 6–12 photos work best."
+      hint="The photos moving in the curved strip on the homepage, in this order. Upload from your computer, or choose photos already in your categories (they stay there too). Each photo is framed automatically; tap one to adjust it. 6–12 photos work best."
       album={CIRCULAR_ALBUM}
       uploadTarget={{ circular: true }}
+      frameAspect={CARD_ASPECT}
       pickerAlbum="all"
       pickerUploads={false}
       pickerLabel="Choose from categories"
-      items={content.featured.map((item) => ({ id: item.photo }))}
+      items={content.featured.map(({ photo, ...frame }) => ({ id: photo, ...frame }))}
       fallbackPhotos={content.featured.length ? [] : defaultFeatured.map((f) => f.photo)}
       onChange={(next) =>
         update((c) => {
-          c.featured = next.map((item) => ({ photo: item.id }));
+          c.featured = next.map(({ id, ...frame }) => ({ photo: id, ...frame }));
         })
       }
       onAdd={add}

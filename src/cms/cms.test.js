@@ -51,6 +51,15 @@ describe('validateContent', () => {
     expect(() => validateContent(content)).toThrow(/Invalid photo id/);
   });
 
+  it('keeps circular gallery framing within range', () => {
+    const content = emptyContent();
+    content.photos['a-photo-1'] = photo('a-photo-1');
+    content.featured = [{ photo: 'a-photo-1', focus: [12.34, 140], zoom: 9 }];
+    const clean = validateContent(content);
+    expect(clean.featured).toEqual([{ photo: 'a-photo-1', focus: [12.3, 100], zoom: 3 }]);
+    expect(publishedFeatured({ content: clean, base: '/p' })[0].photo).toMatchObject({ focus: [12.3, 100], zoom: 3 });
+  });
+
   it('deletes a photo removed from where it was uploaded, unless it is used elsewhere', () => {
     const content = emptyContent();
     const ids = ['own-photo-1', 'shared-photo-1', 'other-photo-1'];

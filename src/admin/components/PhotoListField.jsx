@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Photo from '../../components/Photo/Photo.jsx';
 import { photoUsage, removePhotosFrom } from '../../cms/schema.js';
 import { cx, libraryPhoto, usageLabels, useAdmin } from '../AdminContext.js';
+import FrameEditor from './FrameEditor.jsx';
 import PhotoPicker from './PhotoPicker.jsx';
 import UploadButton from './UploadButton.jsx';
 import { PendingTiles } from './UploadProgress.jsx';
@@ -23,9 +24,10 @@ const hasFiles = (event) => [...event.dataTransfer.types].includes('Files');
  * Deleting takes a photo out of this list; a photo that was uploaded here and
  * appears nowhere else is deleted for good, since no other page would show it.
  *
- * @param {{ id: string }[]} items
+ * @param {{ id: string, focus?: number[], zoom?: number }[]} items
  * @param album         album uploads go into
  * @param uploadTarget  tells the upload queue which list new photos join
+ * @param frameAspect   when set, photos are cropped to this shape and can be adjusted (focus, zoom)
  * @param removeFrom    (content, ids) => void — takes photos out of this list
  */
 export default function PhotoListField({
@@ -33,6 +35,7 @@ export default function PhotoListField({
   hint,
   album,
   uploadTarget,
+  frameAspect,
   pickerAlbum = album,
   pickerUploads = true,
   pickerLabel,
@@ -43,6 +46,7 @@ export default function PhotoListField({
   fallbackPhotos = [],
 }) {
   const { draft, queue, notify } = useAdmin();
+  const [adjusting, setAdjusting] = useState(null);
   const [picking, setPicking] = useState(false);
   const [dragFrom, setDragFrom] = useState(null);
   const [dragOver, setDragOver] = useState(null);
@@ -138,12 +142,15 @@ export default function PhotoListField({
 
       <ol className="adm-thumbs" role="list">
         {items.map((item, i) => {
-          const photo = libraryPhoto(draft.content, item.id);
+          const entry = libraryPhoto(draft.content, item.id, item.focus);
+          const photo = entry && { ...entry, zoom: item.zoom };
+          const shape = frameAspect ? { aspectRatio: frameAspect } : undefined;
           const isChecked = selecting && checked.includes(item.id);
           const media = (
             <>
               {photo ? <Photo photo={photo} fill sizes="140px" /> : <span className="adm-missing">Missing</span>}
               <span className="adm-thumb-index">{i + 1}</span>
+              {frameAspect && !selecting && <span className="adm-thumb-adjust">Adjust</span>}
               {selecting && <span className={cx('adm-check', isChecked && 'is-on')} aria-hidden="true" />}
             </>
           );
@@ -173,12 +180,18 @@ export default function PhotoListField({
               }}
             >
               {selecting ? (
-                <button type="button" className="adm-thumb-media" aria-pressed={isChecked} aria-label={`Select photo ${i + 1}`} onClick={() => toggle(item.id)}>
+                <button type="button" className="adm-thumb-media" style={shape} aria-pressed={isChecked} aria-label={`Select photo ${i + 1}`} onClick={() => toggle(item.id)}>
                   {media}
                 </button>
               ) : (
                 <>
-                  <div className="adm-thumb-media">{media}</div>
+                  {frameAspect && photo ? (
+                    <button type="button" className="adm-thumb-media" style={shape} aria-label={`Adjust photo ${i + 1}`} onClick={() => setAdjusting(item.id)}>
+                      {media}
+                    </button>
+                  ) : (
+                    <div className="adm-thumb-media">{media}</div>
+                  )}
                   <div className="adm-thumb-actions">
                     <button type="button" className="adm-icon-btn" disabled={i === 0} onClick={() => onChange(move(items, i, i - 1))} aria-label={`Move photo ${i + 1} earlier`}>
                       ←
@@ -204,6 +217,16 @@ export default function PhotoListField({
         <PendingTiles album={album} className="adm-thumb-media" />
       </ol>
 
+      {adjusting && draft.content.photos[adjusting] && (
+        <FrameEditor
+          key={adjusting}
+          photo={draft.content.photos[adjusting]}
+          aspect={frameAspect}
+          value={items.find((item) => item.id === adjusting) ?? {}}
+          onSave={(frame) => onChange(items.map((item) => (item.id === adjusting ? { ...item, ...frame } : item)))}
+          onClose={() => setAdjusting(null)}
+        />
+      )}
       <PhotoPicker
         open={picking}
         multiple

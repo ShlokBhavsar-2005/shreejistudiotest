@@ -8,7 +8,7 @@
  *     schema: 1,
  *     photos:     { [id]: Photo },              // the library
  *     home:       { hero: Slot | null },
- *     featured:   [{ photo: id }],                   // homepage circular gallery
+ *     featured:   [{ photo: id, focus?, zoom? }],    // homepage circular gallery; focus/zoom frame the card
  *     categories: { [slug]: { cover: Slot|null, hero: Slot|null, photos: id[] } },
  *     about:      { portrait: Slot | null },
  *     services:   { [slug]: { hero: Slot | null } },
@@ -23,6 +23,8 @@
  *   <w>.avif and <w>.webp for every width in `widths`, plus fallback.jpg.
  * Ids contain a hash of the original file, so URLs never change and can be cached forever.
  */
+
+import { MAX_ZOOM } from '../lib/frame.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -142,6 +144,9 @@ const int = (v, field, min, max) => {
   return v;
 };
 
+const clamp = (n, min, max) => Math.min(max, Math.max(min, Number(n) || 0));
+const cleanFocus = (v) => (Array.isArray(v) && v.length === 2 ? v.map((n) => Math.round(clamp(n, 0, 100) * 10) / 10) : null);
+
 function cleanPhoto(id, photo) {
   if (!PHOTO_ID_PATTERN.test(id)) fail(`Invalid photo id "${id}"`);
   if (!isObject(photo) || photo.id !== id) fail(`Photo "${id}" is malformed`);
@@ -187,11 +192,7 @@ export function validateContent(input) {
   const slot = (value, where) => {
     if (value === null || value === undefined) return null;
     if (!isObject(value)) fail(`${where} is malformed`);
-    const focus = Array.isArray(value.focus) && value.focus.length === 2 ? value.focus : [50, 50];
-    return {
-      photo: photoId(value.photo, where),
-      focus: focus.map((n) => Math.round(Math.min(100, Math.max(0, Number(n) || 0)))),
-    };
+    return { photo: photoId(value.photo, where), focus: cleanFocus(value.focus) ?? [50, 50] };
   };
   const slugMap = (value, where, clean) => {
     const out = {};
@@ -212,7 +213,10 @@ export function validateContent(input) {
     home: { hero: slot(input.home?.hero, 'Homepage hero') },
     featured: featured.map((item, i) => {
       if (!isObject(item)) fail(`Circular gallery item ${i + 1} is malformed`);
-      return { photo: photoId(item.photo, `Circular gallery item ${i + 1}`) };
+      const photo = photoId(item.photo, `Circular gallery item ${i + 1}`);
+      const focus = cleanFocus(item.focus);
+      // Not framed yet: the dashboard picks a framing for it.
+      return focus ? { photo, focus, zoom: Math.round(clamp(item.zoom, 1, MAX_ZOOM) * 100) / 100 } : { photo };
     }),
     categories: slugMap(input.categories, 'Category', (c, where) => {
       const list = Array.isArray(c.photos) ? c.photos : [];

@@ -11,6 +11,7 @@ import CategoriesSection from './sections/CategoriesSection.jsx';
 import CircularSection from './sections/CircularSection.jsx';
 import HomeSection from './sections/HomeSection.jsx';
 import OtherSection from './sections/OtherSection.jsx';
+import { useAutoFrames } from './useAutoFrames.js';
 import { useDraft } from './useDraft.js';
 import './admin.css';
 
@@ -140,6 +141,8 @@ function Dashboard({ email, onSignOut }) {
   const [publishing, setPublishing] = useState(false);
   const [lastBuild, setLastBuild] = useState(null);
   const tab = TABS.find((t) => t.id === params.get('tab')) ?? TABS[0];
+
+  useAutoFrames(draft, notify);
 
   const [queue] = useState(createUploadQueue);
   useEffect(() => () => queue.destroy(), [queue]);

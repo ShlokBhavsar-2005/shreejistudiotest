@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { frameStyle } from '../../lib/frame.js';
 import { resolvePhoto } from '../../lib/photos.js';
 import { CameraIcon } from '../Icons.jsx';
 import './Photo.css';
@@ -73,7 +74,7 @@ export default function Photo({
           decoding="async"
           fetchPriority={priority ? 'high' : undefined}
           draggable={false}
-          style={photo.focus ? { objectPosition: `${photo.focus[0]}% ${photo.focus[1]}%` } : undefined}
+          style={photo.focus || photo.zoom ? frameStyle(photo) : undefined}
           onLoad={(event) => {
             setLoadedSrc(src);
             onLoad?.(event);
