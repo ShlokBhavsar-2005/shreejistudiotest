@@ -6,8 +6,8 @@ import Photo from '../../components/Photo/Photo.jsx';
 import { site } from '../../config/site.js';
 import { featured } from '../../content/portfolio.js';
 import { scrollToSection } from '../../lib/dom.js';
-import { CARD_ASPECT } from '../../lib/frame.js';
 import { photoUrl, resolvePhoto } from '../../lib/photos.js';
+import { cardPhotoWidth } from './cardSize.js';
 import FeaturedViewer from './FeaturedViewer.jsx';
 import { isWebGLAvailable } from './webgl.js';
 import './Featured.css';
@@ -19,14 +19,11 @@ galleryChunk?.catch(() => {}); // reported when rendered
 const CircularGallery = lazy(() => galleryChunk);
 
 // Just the photos — no captions under them.
-// Height a card is drawn at, in device pixels (phones get smaller cards, so lighter files).
-const CARD_PIXELS = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches ? 310 : 500;
+const IS_PHONE = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 768px)').matches;
 const galleryItems = featured.map(({ photo }) => {
   const resolved = resolvePhoto(photo);
-  // Wide or zoomed-in photos are cropped more, so they need a larger file to stay sharp.
-  const ratio = resolved ? Math.max(resolved.width / resolved.height, CARD_ASPECT) : 1;
   return {
-    url: photoUrl(photo, CARD_PIXELS * ratio * (photo.zoom ?? 1)),
+    url: photoUrl(photo, cardPhotoWidth({ ratio: resolved ? resolved.width / resolved.height : 1, zoom: photo.zoom, phone: IS_PHONE })),
     preview: resolved?.placeholder,
     focus: photo.focus,
     zoom: photo.zoom,

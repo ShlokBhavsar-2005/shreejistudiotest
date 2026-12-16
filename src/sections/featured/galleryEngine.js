@@ -7,6 +7,8 @@
  */
 import { Camera, Mesh, Plane, Program, Renderer, Texture, Transform } from 'ogl';
 import { capturePointer } from '../../lib/dom.js';
+import { CARD_ASPECT } from '../../lib/frame.js';
+import { cardHeight, galleryDpr } from './cardSize.js';
 
 const MEDIA_VERTEX = /* glsl */ `
   precision highp float;
@@ -28,11 +30,26 @@ const MEDIA_FRAGMENT = /* glsl */ `
   uniform vec2 uPlaneSizes;
   uniform vec2 uFocus;
   uniform float uZoom;
+  uniform vec2 uPixel;
+  uniform float uSharpen;
   uniform sampler2D tMap;
   uniform float uBorderRadius;
   uniform float uLoaded;
   uniform float uAlpha;
   varying vec2 vUv;
+  // Four samples inside each screen pixel, each from a sharper mip level than the
+  // GPU would choose: crisp detail that still doesn't shimmer while the strip moves.
+  vec3 photo(vec2 uv, vec2 px) {
+    vec3 color = 0.25 * (
+      texture2D(tMap, uv + px * vec2(-0.125, -0.375), -1.0).rgb +
+      texture2D(tMap, uv + px * vec2(0.375, -0.125), -1.0).rgb +
+      texture2D(tMap, uv + px * vec2(0.125, 0.375), -1.0).rgb +
+      texture2D(tMap, uv + px * vec2(-0.375, 0.125), -1.0).rgb
+    );
+    // Shrinking a photo softens it; add back the difference from a blurrier copy.
+    vec3 soft = texture2D(tMap, uv, 1.0).rgb;
+    return clamp(color + (color - soft) * uSharpen, 0.0, 1.0);
+  }
   float roundedBoxSDF(vec2 p, vec2 b, float r) {
     vec2 d = abs(p) - b;
     return length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - r;
@@ -45,7 +62,7 @@ const MEDIA_FRAGMENT = /* glsl */ `
     // Textures are stored top row first (see ImageCache), so v runs downwards.
     vec2 uv = vec2(vUv.x, 1.0 - vUv.y) * ratio + (1.0 - ratio) * uFocus;
     vec3 placeholder = vec3(0.06);
-    vec3 color = mix(placeholder, texture2D(tMap, uv).rgb, uLoaded);
+    vec3 color = mix(placeholder, photo(uv, uPixel * ratio), uLoaded);
     float d = roundedBoxSDF(vUv - 0.5, vec2(0.5 - uBorderRadius), uBorderRadius);
     float alpha = 1.0 - smoothstep(-0.002, 0.002, d);
     gl_FragColor = vec4(color, alpha * uAlpha);
@@ -63,6 +80,8 @@ const TEXT_FRAGMENT = /* glsl */ `
     gl_FragColor = color;
   }
 `;
+
+const SHARPEN = 0.3;
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -109,6 +128,8 @@ class Media {
         uImageSizes: { value: image.size ?? [1, 1] },
         uFocus: { value: focus.map((n) => n / 100) },
         uZoom: { value: zoom },
+        uPixel: { value: [0, 0] }, // one screen pixel, as a fraction of the card
+        uSharpen: { value: SHARPEN },
         uBorderRadius: { value: borderRadius },
         uLoaded: { value: image.size ? 1 : 0 },
         uAlpha: { value: 1 },
@@ -133,11 +154,13 @@ class Media {
     }
   }
 
-  resize(screen, viewport) {
+  resize(screen, viewport, dpr) {
     this.viewport = viewport;
-    const scale = screen.height / 1500;
-    this.plane.scale.y = (viewport.height * (900 * scale)) / screen.height;
-    this.plane.scale.x = (viewport.width * (700 * scale)) / screen.width;
+    const height = cardHeight(screen.height);
+    const width = height * CARD_ASPECT;
+    this.plane.scale.y = (viewport.height * height) / screen.height;
+    this.plane.scale.x = (viewport.width * width) / screen.width;
+    this.program.uniforms.uPixel.value = [1 / (width * dpr), 1 / (height * dpr)];
     this.program.uniforms.uPlaneSizes.value = [this.plane.scale.x, this.plane.scale.y];
 
     // Label sits under the photo; its size is relative to the (parent) plane.
@@ -242,7 +265,8 @@ class ImageCache {
     if (this.entries.has(url)) return this.entries.get(url);
     const { signal } = this.abort;
     // Not flipped on upload: browsers ignore that setting for decoded bitmaps, so the shader flips instead.
-    const texture = new Texture(this.gl, { generateMipmaps: true, flipY: false });
+    // Blends between mip levels; the default jumps to the nearest one, which is often too small and looks blurry.
+    const texture = new Texture(this.gl, { generateMipmaps: true, minFilter: this.gl.LINEAR_MIPMAP_LINEAR, flipY: false });
     const listeners = new Set();
     const entry = {
       texture,
@@ -317,9 +341,8 @@ export class GalleryEngine {
     this.lastTime = 0;
     this.raf = 0;
 
-    // Card edges are anti-aliased in the shader, so MSAA isn't needed; 1.5x
-    // resolution looks the same as 2x here and fills far fewer pixels per frame.
-    this.renderer = new Renderer({ alpha: true, antialias: false, dpr: Math.min(window.devicePixelRatio || 1, 1.5) });
+    // Card edges are anti-aliased in the shader, so MSAA isn't needed.
+    this.renderer = new Renderer({ alpha: true, antialias: false, dpr: galleryDpr() });
     this.gl = this.renderer.gl;
     if (!this.gl) throw new Error('WebGL is not available');
     this.gl.clearColor(0, 0, 0, 0);
@@ -409,12 +432,13 @@ export class GalleryEngine {
     const height = this.container.clientHeight;
     if (!width || !height) return;
     this.screen = { width, height };
+    this.renderer.dpr = galleryDpr(); // changes with browser zoom
     this.renderer.setSize(width, height);
     this.camera.perspective({ aspect: width / height });
     const fov = (this.camera.fov * Math.PI) / 180;
     const vh = 2 * Math.tan(fov / 2) * this.camera.position.z;
     this.viewport = { width: vh * this.camera.aspect, height: vh };
-    this.medias.forEach((media) => media.resize(this.screen, this.viewport));
+    this.medias.forEach((media) => media.resize(this.screen, this.viewport, this.renderer.dpr));
     if (!this.raf) this.render();
   }
 
